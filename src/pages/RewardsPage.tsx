@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { BookOpen, Check, Flower2, Gift, Lamp, MoonStar, Sparkles, Sprout, Star, Trophy } from 'lucide-react'
 import { Badge } from '../components/ui/Badge'
 import { Button, ButtonLink } from '../components/ui/Button'
@@ -10,6 +10,7 @@ import { ACHIEVEMENTS, COLLECTIBLES, QUEST_DEFINITIONS } from '../domain/progres
 import { createQuestInstance, getLevelState, getTotalGrowthPoints, getWorldStage } from '../domain/progression/engine'
 import { localDateKey } from '../domain/habits/scheduling'
 import { usePreviewData } from '../state/preview-data'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 
 const collectibleIcons = {
   plant: Sprout,
@@ -83,6 +84,9 @@ export function RewardsPage() {
   }), [todayKey, userQuests])
   const unlockedIds = new Set(userUnlocks.map((unlock) => unlock.rewardId))
   const recentCelebrations = celebrationHistory.filter((item) => !item.dismissedAt).slice(0, 3)
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const [showAllHistory, setShowAllHistory] = useState(false)
+  const historyLimit = isMobile && !showAllHistory ? 4 : 12
 
   const run = (action: () => Promise<void>) => {
     void action().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not save this progression change.'))
@@ -94,8 +98,8 @@ export function RewardsPage() {
         <div className="page-head__text">
           <p className="eyebrow">Progress & keepsakes</p>
           <h1 className="page-title">A journey that belongs to you.</h1>
-          <p className="page-head__sub">
-            Growth Points reflect verified actions in ToDoom. They are a gentle record of showing up, not a score or a streak to protect.
+          <p className="page-head__sub m-hide">
+            Points from verified actions — a record of showing up, not a score to protect.
           </p>
         </div>
         <ButtonLink to="/world" variant="secondary" iconLeft={<Sparkles size={16} />}>Visit my world</ButtonLink>
@@ -135,7 +139,7 @@ export function RewardsPage() {
               appearance={companionProfile.appearance}
               animated={companionProfile.interactionSettings.animationsEnabled}
             />
-            <span>{todayPoints > 0 ? `${companionProfile.name} is glad you showed up.` : 'Rest and unfinished plans are part of a real life.'}</span>
+            <span>{todayPoints > 0 ? `${companionProfile.name} is celebrating with you.` : 'A quiet day counts too.'}</span>
           </div>
           <div className="progression-weekly-summary">
             <strong>{weeklyPoints >= 0 ? '+' : ''}{weeklyPoints} this week</strong>
@@ -290,7 +294,7 @@ export function RewardsPage() {
             <h3>Recent point activity</h3>
             {rewardTransactions.length ? (
               <ul className="progression-history-list">
-                {[...rewardTransactions].reverse().slice(0, 12).map((transaction) => (
+                {[...rewardTransactions].reverse().slice(0, historyLimit).map((transaction) => (
                   <li key={transaction.id}>
                     <span><strong>{transaction.reason}</strong><small>{transaction.activityDate}</small></span>
                     <b data-reversed={transaction.amount < 0}>{transaction.amount > 0 ? '+' : ''}{transaction.amount}</b>
@@ -298,6 +302,11 @@ export function RewardsPage() {
                 ))}
               </ul>
             ) : <p className="progression-muted">New verified activity will appear here.</p>}
+            {isMobile && rewardTransactions.length > 4 && (
+              <Button variant="ghost" size="sm" onClick={() => setShowAllHistory((value) => !value)}>
+                {showAllHistory ? 'Show fewer' : `Show all ${rewardTransactions.length} entries`}
+              </Button>
+            )}
           </Card>
           <Card padding="lg" className="progression-history-card">
             <h3>Levels reached</h3>
@@ -316,7 +325,7 @@ export function RewardsPage() {
       </section>
 
       <p className="page-footnote">
-        Growth Points are earned only from new verified actions after this progression system is enabled. Habit and task records remain the source of truth; the companion cannot change them.
+        Points come from new verified actions. Habits and tasks are the source of truth — Momo can’t change them.
       </p>
     </div>
   )

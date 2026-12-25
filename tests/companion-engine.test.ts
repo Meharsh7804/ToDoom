@@ -94,6 +94,41 @@ test('muted and minimal interaction settings suppress non-milestone messages', (
   assert.equal(shouldRespondToEvent(milestone, { ...profile, interactionSettings: { ...profile.interactionSettings, enabled: false } }, []), false)
 })
 
+test('balanced responses stay to one short bubble-sized line for every event', () => {
+  const profile = {
+    ...createDefaultCompanionProfile(),
+    personalitySettings: { ...createDefaultCompanionProfile().personalitySettings, humor: 'none' as const, communication: 'balanced' as const },
+  }
+  const eventTypes = [
+    'USER_ONBOARDED', 'USER_RETURNED', 'DAILY_PLAN_OPENED', 'DAILY_PLAN_COMPLETED',
+    'HABIT_CREATED', 'HABIT_COMPLETED', 'HABIT_MISSED', 'HABIT_RESUMED',
+    'HABIT_STREAK_MILESTONE', 'HABIT_TARGET_CHANGED', 'TASK_CREATED', 'TASK_COMPLETED',
+    'TASK_POSTPONED', 'TASK_RESCHEDULED', 'WEEKLY_REVIEW_COMPLETED', 'MONTHLY_REVIEW_COMPLETED',
+    'PERSONAL_RECORD_ACHIEVED', 'CONSISTENCY_IMPROVED', 'CONSISTENCY_DECLINED',
+  ] as const
+  for (const eventType of eventTypes) {
+    const interaction = createCompanionInteraction(
+      makeEvent({ eventType, dedupeKey: `short:${eventType}`, context: { streak: 7, currentConsistency: 80, previousConsistency: 60 } }),
+      profile,
+      [],
+      [],
+    )
+    assert.ok(interaction, `${eventType} should respond`)
+    assert.ok(interaction.message.length <= 72, `${eventType} message too long: ${interaction.message}`)
+    assert.ok(!interaction.message.includes('\n'))
+  }
+})
+
+test('celebration events carry expressive moods for visual reactions', () => {
+  const profile = createDefaultCompanionProfile()
+  const habit = createCompanionInteraction(makeEvent({ eventType: 'HABIT_COMPLETED' }), profile, [], [])
+  const streak = createCompanionInteraction(makeEvent({ eventType: 'HABIT_STREAK_MILESTONE', context: { streak: 7 } }), profile, [], [])
+  const daily = createCompanionInteraction(makeEvent({ eventType: 'DAILY_PLAN_COMPLETED' }), profile, [], [])
+  assert.equal(habit?.expression, 'happy')
+  assert.equal(streak?.expression, 'excited')
+  assert.equal(daily?.expression, 'celebrating')
+})
+
 test('memory is based on supported habit context and never journal content', () => {
   const habitCreated = makeEvent({
     eventType: 'HABIT_CREATED',

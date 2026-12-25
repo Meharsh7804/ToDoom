@@ -49,22 +49,29 @@
    -------------------------------------------------------------------------- */
 .habit-card {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 14px;
+}
+
+.habit-card__head {
+  display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  height: 100%;
-  padding: 14px;
+  min-width: 0;
 }
 
 .habit-card__icon {
   width: 42px;
   height: 42px;
   border-radius: 13px;
+  flex: none;
 }
 
 .habit-card__body {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -88,7 +95,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 6px 10px;
   margin-top: 6px;
 }
 
@@ -115,7 +122,15 @@
 }
 
 .habit-card__check {
-  margin-top: 2px;
+  flex: none;
+}
+
+/* Long metadata strings must wrap inside narrow card columns. */
+.habit-card__action,
+.habit-card__starter,
+.habit-card__progress,
+.library-card__details dd {
+  overflow-wrap: anywhere;
 }
 
 .habit-card[data-completed='true'] {

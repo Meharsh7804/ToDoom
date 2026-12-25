@@ -5,6 +5,7 @@ import { HABIT_CATEGORIES, type Habit, type HabitCategory, type HabitTiming, typ
 import type { HabitDraft } from '../../state/preview-data'
 import type { HabitRecommendation } from '../../data/habit-library'
 import { CompanionMoment } from '../companion/CompanionMoment'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 
 const WEEKDAYS = [
   { name: 'S', label: 'Sunday', value: 0 },
@@ -33,6 +34,7 @@ export function HabitFormDialog({
   habit,
   recommendation,
 }: HabitFormDialogProps) {
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState(habit?.name ?? recommendation?.name ?? '')
@@ -116,7 +118,7 @@ export function HabitFormDialog({
       open={open}
       onClose={onClose}
       title={habit ? 'Edit your habit' : recommendation ? `Make “${recommendation.name}” yours` : 'Create a habit'}
-      description="Make the first step clear and small enough to do on a difficult day."
+      description="Small first step, clear cue."
       size="lg"
       footer={
         <>
@@ -130,8 +132,8 @@ export function HabitFormDialog({
       <form id="habit-form" className="data-form" onSubmit={submit}>
         <CompanionMoment
           mood="curious"
-          message="Choose a cue you already notice, then decide the smallest action that counts."
-          detail="A clear trigger helps your new action find a natural place in the day."
+          message="Pick a cue you notice, then the smallest action that counts."
+          detail="A clear trigger gives the habit a natural place in your day."
           layout="row"
           companionSize="sm"
           eventTypes={[]}
@@ -161,7 +163,7 @@ export function HabitFormDialog({
         {preferredTime === 'Custom' && (
           <label className="data-field"><span>Preferred time</span><input type="time" value={customTime} onChange={(event) => setCustomTime(event.target.value)} /></label>
         )}
-        <details className="habit-form__details" open>
+        <details className="habit-form__details" open={!isMobile}>
           <summary>Make it obvious and meaningful</summary>
           <label className="data-field">
             <span>Personal goal</span>
@@ -176,7 +178,7 @@ export function HabitFormDialog({
             <input value={stacking} onChange={(event) => setStacking(event.target.value)} placeholder="After [existing habit], I will…" />
           </label>
         </details>
-        <details className="habit-form__details" open>
+        <details className="habit-form__details" open={!isMobile}>
           <summary>Make it easy to begin</summary>
           <label className="data-field">
             <span>Minimum action</span>
@@ -187,12 +189,12 @@ export function HabitFormDialog({
             <input required value={targetAction} onChange={(event) => setTargetAction(event.target.value)} placeholder="Read for 15 minutes" />
           </label>
           <label className="data-field">
-            <span>Two-minute starter version</span>
+            <span>2-minute starter</span>
             <input value={starterAction} onChange={(event) => setStarterAction(event.target.value)} placeholder="Open the book and read one page" />
           </label>
           <div className="data-form__row">
             <label className="data-field">
-              <span>Estimated minutes</span>
+              <span>Minutes</span>
               <input type="number" min="1" max="1440" value={expectedDuration} onChange={(event) => setExpectedDuration(Number(event.target.value))} />
             </label>
             <label className="data-field">
@@ -250,7 +252,7 @@ export function HabitFormDialog({
             <span>Enable an in-app reminder preference</span>
           </label>
           {reminderEnabled && <label className="data-field"><span>Reminder time</span><input type="time" value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} /></label>}
-          <p className="form-hint">Browser notifications are not sent in this release; this time is saved with your habit.</p>
+          <p className="form-hint">Saved as a preference — no browser notifications in this release.</p>
         </details>
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>

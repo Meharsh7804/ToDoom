@@ -27,12 +27,13 @@ export function TabletRail({ onOpenTheme }: TabletRailProps) {
             <NavLink
               key={item.to}
               to={item.to}
+              aria-label={item.label}
               className={({ isActive }) =>
                 ['tablet-rail__link', isActive ? 'is-active' : ''].filter(Boolean).join(' ')
               }
             >
               <Icon size={20} strokeWidth={2} aria-hidden="true" />
-              <span className="tablet-rail__label">{item.label}</span>
+              <span className="tablet-rail__label">{item.shortLabel ?? item.label}</span>
             </NavLink>
           )
         })}

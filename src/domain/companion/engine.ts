@@ -60,29 +60,29 @@ const expressions: Record<CompanionEventType, CompanionExpression> = {
 }
 
 const responses: Record<CompanionEventType, readonly string[]> = {
-  USER_ONBOARDED: ['We have a starting point. We can make it yours one day at a time.', 'I’m glad we get to build this at your pace.'],
-  USER_RETURNED: ['Welcome back. There is no catching up required; we can start with today.', 'Good to see you again. One small step is plenty.'],
-  DAILY_PLAN_OPENED: ['Let’s choose what matters today, not what would make a perfect list.', 'A plan is a guide, not a scorecard.'],
-  DAILY_PLAN_COMPLETED: ['You showed up for the activities you planned. Take a moment to notice that.', 'Today counted because you chose to be here for it.'],
-  HABIT_CREATED: ['A clear cue and a small first step make this easier to begin.', 'Your new routine has a place to start. Keep the first version kind.'],
-  HABIT_COMPLETED: ['Another small win. You are building consistency.', 'You kept a promise to yourself, at the size you chose.'],
-  HABIT_UNDONE: ['Changed your record? That is okay. Honest tracking is useful tracking.', 'No pressure to make the record look perfect.'],
-  HABIT_MISSED: ['A missed day is information, not a verdict. What would make the next start easier?', 'We can make the next step smaller; nothing needs to be made up.'],
-  HABIT_RESUMED: ['Welcome back to this routine. We can pick up without a perfect record.', 'You chose to return. That is a real step.'],
-  HABIT_STREAK_MILESTONE: ['{streak} scheduled days in a row. That is a pattern you built one day at a time.', 'A {streak}-day streak: steady choices are adding up.'],
-  HABIT_TARGET_CHANGED: ['Adjusting the target is part of making a routine fit your real life.', 'A useful plan can change when you learn what works.'],
-  TASK_CREATED: ['That is on the list. You can keep the next step clear and manageable.', 'One task captured; now it does not have to live in your head.'],
-  TASK_COMPLETED: ['That task is done. Nice to have one less thing taking up space.', 'You followed through on that task. Take the win.'],
-  TASK_UNDONE: ['Changed your task record? Honest tracking is useful tracking.', 'No pressure to make the record look perfect.'],
-  TASK_POSTPONED: ['Still on your list. Want to make the next step smaller or choose a better time?', 'Plans can move. Let’s make sure the new timing works for you.'],
-  TASK_RESCHEDULED: ['You adjusted the plan instead of forcing it. That is useful information.', 'A more realistic time can be the right next step.'],
-  WEEKLY_REVIEW_COMPLETED: ['You made time to notice what is working. That can help next week feel more intentional.', 'A thoughtful review is progress too. Keep the next adjustment practical.'],
-  MONTHLY_REVIEW_COMPLETED: ['You gave the month a proper look. Carry forward what genuinely helped.', 'A month is a lot of small days. Thanks for taking a moment to reflect.'],
-  PERSONAL_RECORD_ACHIEVED: ['A personal record, backed by your real activity. Take a moment to enjoy it.', 'This milestone came from what you actually did. Well earned.'],
-  CONSISTENCY_IMPROVED: ['Scheduled-habit follow-through moved from {previous}% to {current}%. Keep the pace sustainable.', 'The recent pattern moved from {previous}% to {current}%. No need to rush it.'],
-  CONSISTENCY_DECLINED: ['Scheduled-habit follow-through moved from {previous}% to {current}%. We can look at the plan with curiosity, not blame.', 'A quieter stretch moved from {previous}% to {current}%. It can be a cue to simplify, not a reason to be hard on yourself.'],
-  JOURNAL_ENTRY_CREATED: ['Thanks for taking a moment to reflect. Your words stay yours.', 'A little reflection can be enough. I will not read or summarize your journal.'],
-  COMPANION_PROFILE_UPDATED: ['I’ll keep this new style in mind.', 'Thanks for showing me how you like us to work together.'],
+  USER_ONBOARDED: ['We’re starting together — small steps, your pace.', 'Glad you’re here. One day at a time.'],
+  USER_RETURNED: ['Welcome back — no catching up needed.', 'Good to see you. One small step is plenty.'],
+  DAILY_PLAN_OPENED: ['Let’s pick what matters today.', 'A gentle plan beats a perfect one.'],
+  DAILY_PLAN_COMPLETED: ['Plan complete — look at you!', 'You showed up for today. Nicely done.'],
+  HABIT_CREATED: ['New habit started — keep it tiny.', 'That’s in. Small first steps stick.'],
+  HABIT_COMPLETED: ['Nice — that’s a win.', 'Done. Consistency talking.'],
+  HABIT_UNDONE: ['No worries — honest tracking counts.', 'Changed your mind? That’s okay.'],
+  HABIT_MISSED: ['A missed day, not a verdict. Smaller next time?', 'Let’s shrink the next step.'],
+  HABIT_RESUMED: ['Welcome back to that routine.', 'You returned — that counts.'],
+  HABIT_STREAK_MILESTONE: ['{streak} days in a row — real momentum.', '{streak}-day streak. Steady wins.'],
+  HABIT_TARGET_CHANGED: ['Adjusted to fit real life. Smart.', 'Plans can flex — good planning.'],
+  TASK_CREATED: ['Captured — one less thing in your head.', 'On the list. Next step’s clear.'],
+  TASK_COMPLETED: ['Done and dusted. Nice work.', 'Task complete — one less thing hanging around.'],
+  TASK_UNDONE: ['No worries — honest tracking counts.', 'Changed your mind? That’s okay.'],
+  TASK_POSTPONED: ['Still on your list. Smaller step, or a better time?', 'Plans move. Let’s find a kinder time.'],
+  TASK_RESCHEDULED: ['Moved — good call.', 'A realistic time is a smart step.'],
+  WEEKLY_REVIEW_COMPLETED: ['Review done — that counts too.', 'Nice pause to look back.'],
+  MONTHLY_REVIEW_COMPLETED: ['Month reviewed. Well done.', 'A whole month, noticed.'],
+  PERSONAL_RECORD_ACHIEVED: ['Personal record — that’s yours.', 'New record. Earned, not given.'],
+  CONSISTENCY_IMPROVED: ['Up from {previous}% to {current}% — steady.', 'Follow-through up: {previous}% to {current}%.'],
+  CONSISTENCY_DECLINED: ['Moved {previous}% to {current}%. Let’s shrink a step.', 'Quieter stretch: {previous}% to {current}%. Smaller next step?'],
+  JOURNAL_ENTRY_CREATED: ['A quiet moment to reflect. Yours stays yours.', 'Nice pause. Your words stay yours.'],
+  COMPANION_PROFILE_UPDATED: ['New style noted.', 'Love the look. Noted.'],
 }
 
 const shortResponses: Partial<Record<CompanionEventType, string>> = {
@@ -135,14 +135,14 @@ function applyTone(text: string, profile: CompanionProfile, event: CompanionEven
   if (personalitySettings.communication === 'short') {
     result = shortResponses[event.eventType] ?? result.split(/[.!?]/, 1)[0] + '.'
   } else if (personalitySettings.communication === 'detailed' && event.context.habitName) {
-    result += ` ${event.context.habitName} can stay flexible; your minimum action is a useful fallback when a day gets busy.`
+    result += ` Keep ${event.context.habitName} flexible — your minimum action is there for busy days.`
   }
 
   if (event.eventType === 'TASK_POSTPONED' || event.eventType === 'HABIT_MISSED') {
     if (personalitySettings.reminders === 'gentle') {
       result = event.eventType === 'TASK_POSTPONED'
-        ? 'This task is still on your list. Would a smaller next step or a different time help?'
-        : 'This habit did not happen today. That is okay; what would make the next start easier?'
+        ? 'Still on your list — smaller step, or a different time?'
+        : 'Missed today — okay. Smaller next time?'
     } else if (personalitySettings.reminders === 'direct') {
       result = event.eventType === 'TASK_POSTPONED'
         ? 'This task is still open. Choose a realistic time or reduce its next step.'
@@ -154,12 +154,9 @@ function applyTone(text: string, profile: CompanionProfile, event: CompanionEven
     }
   }
 
-  if (personalitySettings.humor !== 'none' && ['TASK_COMPLETED', 'HABIT_COMPLETED'].includes(event.eventType)) {
+  if (personalitySettings.humor === 'frequent' && ['TASK_COMPLETED', 'HABIT_COMPLETED'].includes(event.eventType)) {
     const playful = profile.personalityPreset === 'funny' || profile.personalityPreset === 'playful'
-    const addendum = playful
-      ? 'Your future self just gave that a tiny thumbs-up.'
-      : 'Quietly satisfying, isn’t it?'
-    if (personalitySettings.humor === 'frequent' || stableIndex(event.id, 2) === 0) result += ` ${addendum}`
+    result += playful ? ' Future you says thanks!' : ' Satisfying, right?'
   }
 
   if (personalitySettings.encouragement === 'expressive' && importantEvents.has(event.eventType) && !/[!]$/.test(result)) {
@@ -182,7 +179,7 @@ function applyTimeOfDay(text: string, event: CompanionEvent): string {
     morning: 'Good morning.',
     afternoon: 'Good afternoon.',
     evening: 'Good evening.',
-    night: 'Let’s keep tonight’s next step gentle.',
+    night: 'Good night.',
   }
   const timeOfDay = event.context.timeOfDay
   return timeOfDay ? `${greetings[timeOfDay]} ${text}` : text
@@ -213,7 +210,7 @@ export function createCompanionInteraction(
     ? memories.find((item) => item.relatedEntityId && item.relatedEntityId === event.entityId && item.category === 'habit-context')
     : undefined
   if (memory && event.eventType === 'HABIT_COMPLETED') {
-    message += ` You have kept ${memory.value} in view before.`
+    message += ` Still keeping ${memory.value} in view.`
   }
   message = applyTone(applyTimeOfDay(message, event), profile, event)
 

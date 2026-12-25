@@ -67,7 +67,7 @@ export function CalendarPage() {
       <header className="page-head">
         <p className="eyebrow">History</p>
         <h1 className="page-title">Your habit calendar</h1>
-        <p className="page-head__sub">A record of the days you actually planned and the small actions you logged. Unscheduled days stay quiet.</p>
+        <p className="page-head__sub m-hide">Days you planned, actions you logged. Unscheduled days stay quiet.</p>
       </header>
       <Card radius="lg" padding="lg" className="calendar-card">
         <div className="calendar-toolbar">
@@ -113,7 +113,7 @@ export function CalendarPage() {
       </Card>
       <Card radius="lg" padding="lg" className="calendar-records">
         <p className="eyebrow">{new Intl.DateTimeFormat(undefined, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${selectedDate}T12:00:00Z`))}</p>
-        <h2 className="section-title">{selectedRecords.filter((record) => record.state === 'completed' || record.state === 'partially-completed').length} habits kept</h2>
+        <h2 className="section-title">{(() => { const kept = selectedRecords.filter((record) => record.state === 'completed' || record.state === 'partially-completed').length; return `${kept} ${kept === 1 ? 'habit' : 'habits'} kept` })()}</h2>
         {selectedRecords.length ? (
           <ul className="calendar-record-list">
             {selectedRecords.map(({ habit, completion, state }) => (

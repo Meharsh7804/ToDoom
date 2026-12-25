@@ -1,8 +1,11 @@
-import { BookOpen, Clock3, Dumbbell, Flame, Heart, Lightbulb, Pencil, PenLine, Pause, Play, SkipForward, Sparkles, StickyNote, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
+import { Archive, Clock3, Flame, MoreHorizontal, Pencil, Pause, Play, SkipForward, StickyNote } from 'lucide-react'
 import type { Habit } from '../../domain/habits/types'
 import { calculateStreak } from '../../domain/habits/scheduling'
+import { HABIT_CATEGORY_ICONS, HABIT_CATEGORY_TONES } from '../../domain/habits/category-visuals'
 import { Badge } from '../ui/Badge'
 import { CheckButton } from '../ui/CheckButton'
+import { ResponsiveDialog } from '../ui/ResponsiveDialog'
 
 interface HabitCardProps {
   habit: Habit
@@ -18,29 +21,6 @@ interface HabitCardProps {
   className?: string
 }
 
-const CATEGORY_ICONS: Record<Habit['category'], LucideIcon> = {
-  Health: Dumbbell,
-  Wellbeing: Heart,
-  Learning: BookOpen,
-  Career: Lightbulb,
-  Discipline: Sparkles,
-  Relationships: Heart,
-  Finance: Sparkles,
-  Creativity: PenLine,
-  'Personal Development': Lightbulb,
-}
-const CATEGORY_TONES: Record<Habit['category'], 'primary' | 'accent' | 'success' | 'info'> = {
-  Health: 'success',
-  Wellbeing: 'accent',
-  Learning: 'info',
-  Career: 'primary',
-  Discipline: 'primary',
-  Relationships: 'accent',
-  Finance: 'success',
-  Creativity: 'info',
-  'Personal Development': 'primary',
-}
-
 export function HabitCard({
   habit,
   onToggle,
@@ -54,10 +34,17 @@ export function HabitCard({
   onNote,
   className,
 }: HabitCardProps) {
-  const Icon = CATEGORY_ICONS[habit.category]
+  const [menuOpen, setMenuOpen] = useState(false)
+  const Icon = HABIT_CATEGORY_ICONS[habit.category]
   const todayRecord = completions.find((item) => item.habitId === habit.id && item.scheduledDate === todayKey)
   const completed = todayRecord?.status === 'completed'
   const streak = calculateStreak(habit, completions, todayKey, timeZone)
+  const isActive = habit.status === 'active'
+  const canPauseToggle = Boolean(onStatusChange) && habit.status !== 'archived'
+  const hasMenu = Boolean(onEdit || canPauseToggle || onArchive || (isActive && !completed && onSkip) || (isActive && completed && onNote))
+
+  const closeMenu = () => setMenuOpen(false)
+  const menuAction = (run?: () => void) => () => { closeMenu(); run?.() }
 
   return (
     <article
@@ -65,63 +52,115 @@ export function HabitCard({
       data-completed={completed ? 'true' : 'false'}
       data-status={habit.status}
     >
-      <span className={`habit-card__icon tile-tone tile-tone--${CATEGORY_TONES[habit.category]}`} aria-hidden="true">
-        <Icon size={20} strokeWidth={2} />
-      </span>
-
-      <div className="habit-card__body">
-        <h3 className="habit-card__title">{habit.name}</h3>
-        <p className="habit-card__desc">{habit.description || habit.minimumAction}</p>
-        <div className="habit-card__meta">
-          <Badge tone="neutral" size="sm">
-            {habit.category}
-          </Badge>
-          <span className="habit-card__meta-item">
-            <Clock3 size={12} aria-hidden="true" />
-            {habit.preferredTime}{habit.customTime ? ` ${habit.customTime}` : ''} · {habit.expectedDuration} min
-          </span>
-          {streak > 0 && (
-            <span className="habit-card__streak tabular" title={`${streak}-scheduled-day streak`}>
-              <Flame size={12} aria-hidden="true" />
-              {streak}
+      <div className="habit-card__head">
+        <span className={`habit-card__icon tile-tone tile-tone--${HABIT_CATEGORY_TONES[habit.category]}`} aria-hidden="true">
+          <Icon size={20} strokeWidth={2} />
+        </span>
+        <div className="habit-card__body">
+          <h3 className="habit-card__title">{habit.name}</h3>
+          <p className="habit-card__desc">{habit.description || habit.minimumAction}</p>
+          <p className="habit-card__mobile-line">
+            {habit.minimumAction}
+            {streak > 0 && <span className="habit-card__streak tabular" title={`${streak}-scheduled-day streak`}><Flame size={12} aria-hidden="true" />{streak}</span>}
+          </p>
+          <div className="habit-card__meta">
+            <Badge tone="neutral" size="sm">
+              {habit.category}
+            </Badge>
+            <span className="habit-card__meta-item">
+              <Clock3 size={12} aria-hidden="true" />
+              {habit.preferredTime}{habit.customTime ? ` ${habit.customTime}` : ''} · {habit.expectedDuration} min
             </span>
+            {streak > 0 && (
+              <span className="habit-card__streak habit-card__streak--meta tabular" title={`${streak}-scheduled-day streak`}>
+                <Flame size={12} aria-hidden="true" />
+                {streak}
+              </span>
+            )}
+          </div>
+          <p className="habit-card__action">Minimum: {habit.minimumAction} · Target: {habit.targetAction}</p>
+          {habit.starterAction && <p className="habit-card__starter">Two-minute start: {habit.starterAction}</p>}
+          {todayRecord?.status === 'partial' && (
+            <p className="habit-card__progress" role="status">
+              {todayRecord.actualValue ?? 0} / {habit.targetValue ?? 1} {habit.unit ?? ''}
+            </p>
           )}
         </div>
-        <p className="habit-card__action">Minimum: {habit.minimumAction} · Target: {habit.targetAction}</p>
-        {habit.starterAction && <p className="habit-card__starter">Two-minute start: {habit.starterAction}</p>}
-        {todayRecord?.status === 'partial' && (
-          <p className="habit-card__progress" role="status">
-            {todayRecord.actualValue ?? 0} / {habit.targetValue ?? 1} {habit.unit ?? ''}
-          </p>
-        )}
       </div>
 
-      {habit.status === 'active' && (
-        <>
+      <div className="habit-card__actions">
+        {isActive && (
           <CheckButton
             checked={completed}
             onChange={() => onToggle(habit.id)}
             label={`${completed ? 'Undo' : todayRecord?.status === 'partial' ? 'Update progress for' : 'Complete'} ${habit.name}`}
             className="habit-card__check"
           />
-          <div className="habit-card__actions">
-            {!completed && onSkip && <button type="button" className="habit-card__action-button" onClick={() => onSkip(habit)} aria-label={`${todayRecord?.status === 'skipped' ? 'Undo skip for' : 'Skip'} ${habit.name} today`}><SkipForward size={15} /></button>}
-            {completed && onNote && <button type="button" className="habit-card__action-button" onClick={() => onNote(habit)} aria-label={`Add or edit note for ${habit.name}`}><StickyNote size={15} /></button>}
-          </div>
-        </>
-      )}
-      {onEdit && (
-        <div className="habit-card__actions">
-          <button type="button" className="habit-card__action-button" onClick={() => onEdit(habit)} aria-label={`Edit ${habit.name}`}>
+        )}
+        {isActive && !completed && onSkip && (
+          <button type="button" className="habit-card__action-button desktop-action" onClick={() => onSkip(habit)} aria-label={`${todayRecord?.status === 'skipped' ? 'Undo skip for' : 'Skip'} ${habit.name} today`}>
+            <SkipForward size={15} />
+          </button>
+        )}
+        {isActive && completed && onNote && (
+          <button type="button" className="habit-card__action-button desktop-action" onClick={() => onNote(habit)} aria-label={`Add or edit note for ${habit.name}`}>
+            <StickyNote size={15} />
+          </button>
+        )}
+        {onEdit && (
+          <button type="button" className="habit-card__action-button desktop-action" onClick={() => onEdit(habit)} aria-label={`Edit ${habit.name}`}>
             <Pencil size={15} />
           </button>
-          {onStatusChange && (
-            <button type="button" className="habit-card__action-button" onClick={() => onStatusChange(habit)} aria-label={`${habit.status === 'paused' ? 'Resume' : 'Pause'} ${habit.name}`}>
-              {habit.status === 'paused' ? <Play size={15} /> : <Pause size={15} />}
-            </button>
-          )}
-          {onArchive && <button type="button" className="habit-card__action-button" onClick={() => onArchive(habit)} aria-label={`Archive ${habit.name}`}><span aria-hidden="true">…</span></button>}
-        </div>
+        )}
+        {canPauseToggle && (
+          <button type="button" className="habit-card__action-button desktop-action" onClick={() => onStatusChange?.(habit)} aria-label={`${habit.status === 'paused' ? 'Resume' : 'Pause'} ${habit.name}`}>
+            {habit.status === 'paused' ? <Play size={15} /> : <Pause size={15} />}
+          </button>
+        )}
+        {onArchive && (
+          <button type="button" className="habit-card__action-button desktop-action" onClick={() => onArchive(habit)} aria-label={`Archive ${habit.name}`}>
+            <Archive size={15} />
+          </button>
+        )}
+        {hasMenu && (
+          <button type="button" className="habit-card__action-button card-menu-btn" onClick={() => setMenuOpen(true)} aria-label={`More actions for ${habit.name}`} aria-haspopup="dialog">
+            <MoreHorizontal size={18} />
+          </button>
+        )}
+      </div>
+
+      {menuOpen && (
+        <ResponsiveDialog open onClose={closeMenu} title={habit.name} size="sm">
+          <div className="sheet-menu" role="group" aria-label={`Actions for ${habit.name}`}>
+            {onEdit && (
+              <button type="button" className="sheet-menu__row" onClick={menuAction(() => onEdit(habit))}>
+                <Pencil size={18} aria-hidden="true" /><span>Edit habit</span>
+              </button>
+            )}
+            {isActive && !completed && onSkip && (
+              <button type="button" className="sheet-menu__row" onClick={menuAction(() => onSkip(habit))}>
+                <SkipForward size={18} aria-hidden="true" /><span>{todayRecord?.status === 'skipped' ? 'Undo today’s skip' : 'Skip today'}</span>
+              </button>
+            )}
+            {isActive && completed && onNote && (
+              <button type="button" className="sheet-menu__row" onClick={menuAction(() => onNote(habit))}>
+                <StickyNote size={18} aria-hidden="true" /><span>{todayRecord?.notes ? 'Edit today’s note' : 'Add a note'}</span>
+              </button>
+            )}
+            {canPauseToggle && (
+              <button type="button" className="sheet-menu__row" onClick={menuAction(() => onStatusChange?.(habit))}>
+                {habit.status === 'paused' ? <Play size={18} aria-hidden="true" /> : <Pause size={18} aria-hidden="true" />}
+                <span>{habit.status === 'paused' ? 'Resume habit' : 'Pause habit'}</span>
+              </button>
+            )}
+            {onArchive && (
+              <button type="button" className="sheet-menu__row sheet-menu__row--danger" onClick={menuAction(() => onArchive(habit))}>
+                <Archive size={18} aria-hidden="true" /><span>Archive habit</span>
+              </button>
+            )}
+          </div>
+          <p className="sheet-menu__hint">{habit.minimumAction} · {habit.expectedDuration} min · {habit.category}</p>
+        </ResponsiveDialog>
       )}
     </article>
   )

@@ -19,6 +19,8 @@ import type { DailyReflection, MonthlyReflection, WeeklyReflection } from '../do
 import { usePreviewData } from '../state/preview-data'
 import { CompanionMoment } from '../components/companion/CompanionMoment'
 import { TutorialCallout } from '../components/companion/TutorialCallout'
+import { ConfirmSheet } from '../components/ui/ConfirmSheet'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 
 type ReviewTab = 'weekly' | 'monthly' | 'journal'
 type JournalType = 'daily' | 'weekly' | 'monthly'
@@ -79,6 +81,8 @@ function WeeklyEditor({
   existing?: WeeklyReflection
   onSave: (draft: Omit<WeeklyReflection, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>
 }) {
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const [showMore, setShowMore] = useState(false)
   const [biggestWin, setBiggestWin] = useState(existing?.biggestWin ?? '')
   const [challenges, setChallenges] = useState(existing?.challenges ?? '')
   const [lessons, setLessons] = useState(existing?.lessons ?? '')
@@ -101,10 +105,19 @@ function WeeklyEditor({
     <Card radius="lg" padding="lg" className="review-editor" data-tutorial-target="review-editor">
       <div><p className="eyebrow">Optional weekly reflection</p><h2 className="section-title">What did this week teach you?</h2></div>
       <form className="data-form" onSubmit={(event) => void submit(event)}>
-        <Field label="What was your biggest win?" value={biggestWin} onChange={setBiggestWin} />
-        <Field label="What challenged you?" value={challenges} onChange={setChallenges} />
-        <Field label="What did you learn about yourself?" value={lessons} onChange={setLessons} />
-        <Field label="What would you like to improve next week?" value={nextWeekFocus} onChange={setNextWeekFocus} />
+        <Field label="Biggest win" value={biggestWin} onChange={setBiggestWin} />
+        {(!isMobile || showMore) && (
+          <>
+            <Field label="What challenged you?" value={challenges} onChange={setChallenges} />
+            <Field label="What did you learn?" value={lessons} onChange={setLessons} />
+            <Field label="Next week’s focus" value={nextWeekFocus} onChange={setNextWeekFocus} />
+          </>
+        )}
+        {isMobile && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShowMore((value) => !value)}>
+            {showMore ? 'Show less' : 'Add a little more'}
+          </Button>
+        )}
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
         <div className="review-editor__actions">
           <Button type="submit" variant="primary">{saved ? 'Update weekly reflection' : 'Save weekly reflection'}</Button>
@@ -124,6 +137,8 @@ function MonthlyEditor({
   existing?: MonthlyReflection
   onSave: (draft: Omit<MonthlyReflection, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>
 }) {
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const [showMore, setShowMore] = useState(false)
   const [achievements, setAchievements] = useState(existing?.achievements ?? '')
   const [challenges, setChallenges] = useState(existing?.challenges ?? '')
   const [lessons, setLessons] = useState(existing?.lessons ?? '')
@@ -146,10 +161,19 @@ function MonthlyEditor({
     <Card radius="lg" padding="lg" className="review-editor">
       <div><p className="eyebrow">Optional monthly reflection</p><h2 className="section-title">Notice what changed.</h2></div>
       <form className="data-form" onSubmit={(event) => void submit(event)}>
-        <Field label="What are you proud of this month?" value={achievements} onChange={setAchievements} />
-        <Field label="What did you struggle with?" value={challenges} onChange={setChallenges} />
-        <Field label="Which lessons do you want to carry forward?" value={lessons} onChange={setLessons} />
-        <Field label="What should next month’s focus be?" value={nextMonthFocus} onChange={setNextMonthFocus} />
+        <Field label="Proud of this month" value={achievements} onChange={setAchievements} />
+        {(!isMobile || showMore) && (
+          <>
+            <Field label="What was hard?" value={challenges} onChange={setChallenges} />
+            <Field label="Lessons to carry forward" value={lessons} onChange={setLessons} />
+            <Field label="Next month’s focus" value={nextMonthFocus} onChange={setNextMonthFocus} />
+          </>
+        )}
+        {isMobile && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShowMore((value) => !value)}>
+            {showMore ? 'Show less' : 'Add a little more'}
+          </Button>
+        )}
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
         <div className="review-editor__actions">
           <Button type="submit" variant="primary">{saved ? 'Update monthly reflection' : 'Save monthly reflection'}</Button>
@@ -171,6 +195,8 @@ function DailyEditor({
   existing?: DailyReflection
   onSave: (draft: Pick<DailyReflection, 'biggestWin' | 'improvement' | 'gratitude' | 'learning' | 'notes'>, date: string) => Promise<void>
 }) {
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const [showMore, setShowMore] = useState(false)
   const [biggestWin, setBiggestWin] = useState(existing?.biggestWin ?? '')
   const [learning, setLearning] = useState(existing?.learning ?? '')
   const [improvement, setImprovement] = useState(existing?.improvement ?? '')
@@ -195,10 +221,19 @@ function DailyEditor({
       <div><p className="eyebrow">Daily journal · {localLabel(date, timeZone)}</p><h2 className="section-title">A small moment to reflect</h2></div>
       <form className="data-form" onSubmit={(event) => void submit(event)}>
         <Field label="Biggest win" value={biggestWin} onChange={setBiggestWin} rows={2} />
-        <Field label="Something I learned" value={learning} onChange={setLearning} rows={2} />
-        <Field label="Something to improve" value={improvement} onChange={setImprovement} rows={2} />
-        <Field label="Something I appreciated" value={gratitude} onChange={setGratitude} rows={2} />
-        <Field label="Free-form thoughts" value={notes} onChange={setNotes} rows={4} />
+        {(!isMobile || showMore) && (
+          <>
+            <Field label="Something I learned" value={learning} onChange={setLearning} rows={2} />
+            <Field label="Something to improve" value={improvement} onChange={setImprovement} rows={2} />
+            <Field label="Something I appreciated" value={gratitude} onChange={setGratitude} rows={2} />
+            <Field label="Free-form thoughts" value={notes} onChange={setNotes} rows={4} />
+          </>
+        )}
+        {isMobile && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShowMore((value) => !value)}>
+            {showMore ? 'Show less' : 'Add a little more'}
+          </Button>
+        )}
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
         <div className="review-editor__actions">
           <Button type="submit" variant="primary">{saved ? 'Update journal entry' : 'Save journal entry'}</Button>
@@ -224,6 +259,8 @@ export function ReviewsPage() {
   const [filterType, setFilterType] = useState<'all' | JournalType>('all')
   const [filterStart, setFilterStart] = useState('')
   const [filterEnd, setFilterEnd] = useState('')
+  const [showJournalFilters, setShowJournalFilters] = useState(false)
+  const [deletingEntry, setDeletingEntry] = useState<JournalEntry | undefined>()
 
   const weekRange = useMemo(() => ({ start: weekStart, end: addCalendarDays(weekStart, 6) }), [weekStart])
   const monthPeriod = useMemo(() => monthRange(month), [month])
@@ -330,9 +367,10 @@ export function ReviewsPage() {
   const saveMonth = async (draft: Parameters<typeof saveMonthlyReflection>[0]) => {
     try { await saveMonthlyReflection(draft) } catch (cause) { handleError(cause, 'Could not save this monthly reflection.'); throw cause }
   }
-  const removeEntry = async (entry: JournalEntry) => {
-    if (!window.confirm('Delete this reflection? This cannot be undone.')) return
-    try { await deleteReflection(entry.type, entry.id) } catch (cause) { handleError(cause, 'Could not delete this reflection.') }
+  const removeEntry = (entry: JournalEntry) => setDeletingEntry(entry)
+  const confirmRemoveEntry = async () => {
+    if (!deletingEntry) return
+    try { await deleteReflection(deletingEntry.type, deletingEntry.id) } catch (cause) { handleError(cause, 'Could not delete this reflection.') }
   }
 
   const exportMonthReport = () => {
@@ -362,9 +400,9 @@ export function ReviewsPage() {
       <header className="page-head">
         <p className="eyebrow">Personal review</p>
         <h1 className="page-title">Make meaning from the small steps.</h1>
-        <p className="page-head__sub">Private reflections stay on this device. Reviews use your saved habit, task and journal records—nothing is sent to an assistant or analytics service.</p>
+        <p className="page-head__sub m-hide">Private, on this device. Built from your saved records only.</p>
       </header>
-      <CompanionMoment mood="supportive" message="Your reflection is yours. I do not read or summarize journal entries." detail="A brief, honest reflection is enough; you can choose one practical next step." companionSize="sm" eventTypes={['WEEKLY_REVIEW_COMPLETED', 'MONTHLY_REVIEW_COMPLETED']} />
+      <CompanionMoment mood="supportive" message="Your reflection stays yours." detail="Brief is fine — one practical next step is enough." companionSize="sm" eventTypes={['WEEKLY_REVIEW_COMPLETED', 'MONTHLY_REVIEW_COMPLETED']} />
       <TutorialCallout tutorialId="review-basics" />
 
       <ReviewTabs value={tab} onChange={setTab} />
@@ -453,7 +491,10 @@ export function ReviewsPage() {
                 <span>{filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}</span>
               </div>
               <label className="data-field review-search"><span>Search reflections</span><span className="review-search__input"><Search size={15} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your words" /></span></label>
-              <div className="review-journal-filters">
+              <Button type="button" variant="ghost" size="sm" className="mobile-only" aria-expanded={showJournalFilters} onClick={() => setShowJournalFilters((value) => !value)}>
+                {showJournalFilters ? 'Hide filters' : 'Filters'}
+              </Button>
+              <div className="review-journal-filters" data-open={showJournalFilters ? 'true' : 'false'}>
                 <label className="data-field"><span>Entry type</span><select value={filterType} onChange={(event) => setFilterType(event.target.value as typeof filterType)}><option value="all">All types</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
                 <label className="data-field"><span>From</span><input type="date" value={filterStart} onChange={(event) => setFilterStart(event.target.value)} /></label>
                 <label className="data-field"><span>Through</span><input type="date" value={filterEnd} onChange={(event) => setFilterEnd(event.target.value)} /></label>
@@ -477,6 +518,16 @@ export function ReviewsPage() {
           </div>
         </section>
       </>}
+
+      <ConfirmSheet
+        open={Boolean(deletingEntry)}
+        title="Delete this reflection?"
+        message="This entry will be removed. This can’t be undone."
+        confirmLabel="Delete"
+        destructive
+        onClose={() => setDeletingEntry(undefined)}
+        onConfirm={() => void confirmRemoveEntry()}
+      />
     </div>
   )
 }

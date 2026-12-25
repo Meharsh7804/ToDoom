@@ -31,7 +31,10 @@ Routes use `BrowserRouter`; static hosting must rewrite unknown paths to `index.
   daily routine and a realistic time commitment. Users choose which local library suggestions to
   add. Setup is saved on-device and does not repeat after completion; Profile can reopen preferences.
 - **Home (`/home`)** — shows timezone-aware greeting, scheduled habits, due-today tasks, an equally
-  weighted average of the habit and task completion rates, and direct actions.
+  weighted average of the habit and task completion rates, and direct actions. On phones the same
+  screen becomes a cinematic scene: layered SVG hills, sun/moon and clouds driven by the existing
+  time-of-day themes, Momo standing in the world, and progress as a compact pill over the landscape
+  (`src/styles/mobile.css`).
 - **Habits (`/habits`)** — create and edit habits, filter by category/status, pause or archive
   without deleting history, search a curated library, record completion/partial progress, skip a
   scheduled day, add a note, and customize a starter action.
@@ -47,6 +50,11 @@ Routes use `BrowserRouter`; static hosting must rewrite unknown paths to `index.
 - **Companion Studio (`/companion`)** — select from 12 locally illustrated characters, customize
   appearance and name, tune one of six personalities, manage local memories and message settings,
   and replay optional screen-specific guides.
+- **Mobile companion presence** — on phones/tablets Momo floats above the dock: quiet by default,
+  with a +XP float and expression change on completions, short auto-dismissing bubbles for
+  milestones, and a one-line thought when tapped. Desktop keeps the contextual right panel.
+  Numeric habit progress, habit notes and destructive confirmations use bottom sheets instead of
+  native browser prompts/dialogs.
 - **Progression (`/rewards`)** — see earned Growth Points, levels, daily/weekly summaries, optional
   quests, achievements, keepsakes, recent celebrations and a transaction history.
 - **Personal world (`/world`)** — choose unlocked room backgrounds, place and adjust keepsakes,

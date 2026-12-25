@@ -8,6 +8,8 @@ import type { HabitCategory } from '../domain/habits/types'
 import { usePreviewData } from '../state/preview-data'
 import type { HabitDraft } from '../state/preview-data'
 import { localDateKey } from '../domain/habits/scheduling'
+import { Companion } from '../components/companion/Companion'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 
 const LIFE_AREAS = [
   'Physical Health',
@@ -43,7 +45,8 @@ function categoryForArea(area: string): HabitCategory | null {
 }
 
 export function OnboardingPage() {
-  const { profile, saveProfile, saveHabit, habits, setError, error } = usePreviewData()
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const { profile, saveProfile, saveHabit, habits, companionProfile, setError, error } = usePreviewData()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const editing = searchParams.get('edit') === '1'
@@ -102,10 +105,19 @@ export function OnboardingPage() {
         if (habits.some((habit) => habit.name.toLowerCase() === recommendation.name.toLowerCase())) continue
         const todayKey = localDateKey(new Date(), timezone)
         const draft: HabitDraft = {
-          ...recommendation,
+          name: recommendation.name,
+          description: recommendation.description,
+          category: recommendation.category,
+          identityGoal: recommendation.identityGoal,
+          trigger: recommendation.trigger,
           stacking: '',
+          minimumAction: recommendation.minimumAction,
+          targetAction: recommendation.targetAction,
+          starterAction: recommendation.starterAction,
+          expectedDuration: recommendation.expectedDuration,
           trackingType: 'binary',
           schedule: { frequency: 'daily', weekdays: [], weeklyTarget: 7, startDate: todayKey },
+          preferredTime: recommendation.preferredTime,
           customTime: undefined,
           reminder: { enabled: false },
           status: 'active',
@@ -138,17 +150,21 @@ export function OnboardingPage() {
         <form className="data-form" onSubmit={complete}>
           {step === 0 && (
             <div className="onboarding-welcome">
+              <Companion mood="happy" size="lg" characterId={companionProfile.characterId} appearance={companionProfile.appearance} animated={companionProfile.interactionSettings.animationsEnabled} alt="" />
               <p className="eyebrow">A calmer way to grow</p>
               <h2>Become someone you’re proud of.</h2>
-              <p>Build a few personal routines, plan today, and notice the progress you make. Your information stays on this device.</p>
+              <p>Small routines, a plan for today, progress you can feel. Private — on this device.</p>
               <Button variant="primary" type="submit" iconRight={<ArrowRight size={16} />}>Let’s begin</Button>
             </div>
           )}
           {step === 1 && (
             <>
               <label className="data-field"><span>What should we call you?</span><input required maxLength={60} value={name} onChange={(event) => setName(event.target.value)} autoFocus /></label>
-              <label className="data-field"><span>Timezone</span><select value={timezone} onChange={(event) => setTimezone(event.target.value)}>{Intl.supportedValuesOf('timeZone').map((zone) => <option key={zone}>{zone}</option>)}</select></label>
-              <label className="data-field"><span>Avatar initials <small>(optional)</small></span><input maxLength={3} value={avatarInitials || name.split(/\s+/).map((part) => part[0] ?? '').join('').slice(0, 2)} onChange={(event) => setAvatarInitials(event.target.value)} aria-describedby="avatar-note" /><small id="avatar-note">Your initials are used as a local avatar.</small></label>
+              <details className="habit-form__details" open={!isMobile}>
+                <summary>Timezone & initials (optional)</summary>
+                <label className="data-field"><span>Timezone</span><select value={timezone} onChange={(event) => setTimezone(event.target.value)}>{Intl.supportedValuesOf('timeZone').map((zone) => <option key={zone}>{zone}</option>)}</select></label>
+                <label className="data-field"><span>Avatar initials</span><input maxLength={3} value={avatarInitials || name.split(/\s+/).map((part) => part[0] ?? '').join('').slice(0, 2)} onChange={(event) => setAvatarInitials(event.target.value)} /></label>
+              </details>
             </>
           )}
           {step === 2 && (

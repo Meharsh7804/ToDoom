@@ -1,3 +1,20 @@
+import {
+  BookOpen,
+  Code,
+  Flower2,
+  Footprints,
+  GlassWater,
+  ListChecks,
+  Moon,
+  NotebookPen,
+  Palette,
+  PersonStanding,
+  Quote,
+  Target,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import type { HabitCategory, HabitTiming } from '../domain/habits/types'
 
 export interface HabitRecommendation {
@@ -12,6 +29,8 @@ export interface HabitRecommendation {
   expectedDuration: number
   preferredTime: HabitTiming
   reason: string
+  /** Decorative icon for the library card. */
+  icon: LucideIcon
 }
 
 export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
@@ -27,6 +46,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 20,
     preferredTime: 'Morning',
     reason: 'A short walk is an approachable way to add movement to a routine.',
+    icon: Footprints,
   },
   {
     name: 'Stretch for five minutes',
@@ -40,6 +60,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 5,
     preferredTime: 'Morning',
     reason: 'A small, time-bounded movement break can be easy to repeat.',
+    icon: PersonStanding,
   },
   {
     name: 'Prepare a glass of water',
@@ -53,6 +74,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 2,
     preferredTime: 'Morning',
     reason: 'A visible cue can make a simple daily choice easier to remember.',
+    icon: GlassWater,
   },
   {
     name: 'Meditate briefly',
@@ -66,6 +88,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 10,
     preferredTime: 'Morning',
     reason: 'A short pause creates a clear moment for reflection and attention.',
+    icon: Flower2,
   },
   {
     name: 'Write one gratitude note',
@@ -79,6 +102,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 3,
     preferredTime: 'Night',
     reason: 'A simple reflection gives the day a deliberate closing moment.',
+    icon: Quote,
   },
   {
     name: 'Read two pages',
@@ -92,6 +116,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 15,
     preferredTime: 'Evening',
     reason: 'Keeping the starting step small helps make reading easier to begin.',
+    icon: BookOpen,
   },
   {
     name: 'Practice a technical skill',
@@ -105,6 +130,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 30,
     preferredTime: 'Morning',
     reason: 'Frequent short practice sessions can fit around a busy schedule.',
+    icon: Code,
   },
   {
     name: 'Review daily priorities',
@@ -118,6 +144,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 5,
     preferredTime: 'Morning',
     reason: 'A short planning ritual can make the next action clearer.',
+    icon: ListChecks,
   },
   {
     name: 'Plan tomorrow',
@@ -131,6 +158,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 5,
     preferredTime: 'Evening',
     reason: 'A brief preview can reduce the effort of deciding where to start.',
+    icon: NotebookPen,
   },
   {
     name: 'Put my phone away for a while',
@@ -144,6 +172,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 30,
     preferredTime: 'Evening',
     reason: 'A defined pause makes it easier to choose when to engage with a screen.',
+    icon: Moon,
   },
   {
     name: 'Check in with someone I care about',
@@ -157,6 +186,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 5,
     preferredTime: 'Afternoon',
     reason: 'A small intentional gesture can help make connection part of a routine.',
+    icon: Users,
   },
   {
     name: 'Record today’s spending',
@@ -170,6 +200,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 5,
     preferredTime: 'Night',
     reason: 'A short review helps make spending visible without judgement.',
+    icon: Wallet,
   },
   {
     name: 'Sketch for ten minutes',
@@ -183,6 +214,7 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 10,
     preferredTime: 'Afternoon',
     reason: 'A brief creative session lowers the bar to getting started.',
+    icon: Palette,
   },
   {
     name: 'Write one intention for today',
@@ -196,5 +228,6 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     expectedDuration: 2,
     preferredTime: 'Morning',
     reason: 'A clear intention can help you focus without turning the day into a score.',
+    icon: Target,
   },
 ]

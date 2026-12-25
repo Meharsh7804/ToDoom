@@ -80,8 +80,8 @@ export function WorldPage() {
         <div className="page-head__text">
           <p className="eyebrow">Your personal world</p>
           <h1 className="page-title">A space shaped by showing up.</h1>
-          <p className="page-head__sub">
-            Place locally earned keepsakes in a quiet little room. Nothing here expires, and your layout is yours to change.
+          <p className="page-head__sub m-hide">
+            Place earned keepsakes in your quiet little room. Nothing expires.
           </p>
         </div>
         <ButtonLink to="/rewards" variant="ghost" iconLeft={<ArrowLeft size={16} />}>Back to progression</ButtonLink>

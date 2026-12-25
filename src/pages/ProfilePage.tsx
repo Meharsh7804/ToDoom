@@ -20,6 +20,8 @@ import { FeatureNotice } from '../components/ui/FeatureNotice'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { ThemeSelector } from '../components/theme/ThemeSelector'
 import { Companion } from '../components/companion/Companion'
+import { ConfirmSheet } from '../components/ui/ConfirmSheet'
+import type { LocalDataSnapshot } from '../domain/habits/types'
 import { usePreviewData } from '../state/preview-data'
 import { loadLocalData, replaceLocalData, validateSnapshot } from '../persistence/database'
 
@@ -131,6 +133,7 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
 export function ProfilePage() {
   const [notice, setNotice] = useState<NoticeContent | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
+  const [pendingImport, setPendingImport] = useState<LocalDataSnapshot | null>(null)
   const { profile, companionProfile, setError, refresh } = usePreviewData()
   const importInput = useRef<HTMLInputElement>(null)
   const downloadBackup = async () => {
@@ -154,14 +157,21 @@ export function ProfilePage() {
     try {
       const parsed: unknown = JSON.parse(await file.text())
       if (!validateSnapshot(parsed)) throw new Error('This file is not a valid ToDoom backup.')
-      if (!window.confirm('Replace all ToDoom data on this device with this backup? This cannot be undone.')) return
-      await replaceLocalData(parsed)
-      await refresh()
-      setError(null)
+      setPendingImport(parsed as LocalDataSnapshot)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not import this backup.')
     } finally {
       if (importInput.current) importInput.current.value = ''
+    }
+  }
+  const confirmImport = async () => {
+    if (!pendingImport) return
+    try {
+      await replaceLocalData(pendingImport)
+      await refresh()
+      setError(null)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not import this backup.')
     }
   }
 
@@ -224,7 +234,7 @@ export function ProfilePage() {
             {companionProfile.name} keeps you company
           </h2>
           <p className="companion-entry__desc">
-            Choose a character, shape its personality, manage local memories and set your boundaries in Companion Studio.
+            Character, personality, memories and boundaries — all in Companion Studio.
           </p>
         </div>
         <ButtonLink
@@ -285,9 +295,19 @@ export function ProfilePage() {
       <p className="phase-note">
         <Info size={16} aria-hidden="true" />
         <span>
-          Your profile, habits, tasks and activity are stored on this device. There is no account, cloud service or network-based assistant.
+          Everything stays on this device. No account, no cloud, no network assistant.
         </span>
       </p>
+
+      <ConfirmSheet
+        open={Boolean(pendingImport)}
+        title="Replace local data?"
+        message="This backup will replace everything currently on this device. This can’t be undone."
+        confirmLabel="Replace data"
+        destructive
+        onClose={() => setPendingImport(null)}
+        onConfirm={() => void confirmImport()}
+      />
 
       {notice && (
         <FeatureNotice

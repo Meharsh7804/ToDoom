@@ -11,8 +11,7 @@ export function NotFoundPage() {
         <p className="eyebrow">404 · Off the path</p>
         <h1 className="page-title">This page wandered off.</h1>
         <p className="not-found__desc">
-          The address you followed doesn’t exist in ToDoom — maybe a typo, or a page that hasn’t been planted yet.
-          Momo suggests heading back to something familiar.
+          That path doesn’t exist in ToDoom. Head back somewhere familiar.
         </p>
         <div className="not-found__actions">
           <ButtonLink to="/home" variant="primary" iconLeft={<Home size={16} />}>

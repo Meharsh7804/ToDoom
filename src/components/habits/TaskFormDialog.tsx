@@ -3,6 +3,7 @@ import { Button } from '../ui/Button'
 import { ResponsiveDialog } from '../ui/ResponsiveDialog'
 import type { Task, TaskPriority } from '../../domain/habits/types'
 import type { TaskDraft } from '../../state/preview-data'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 
 interface TaskFormDialogProps {
   open: boolean
@@ -13,6 +14,7 @@ interface TaskFormDialogProps {
 }
 
 export function TaskFormDialog({ open, onClose, onSave, todayKey, task }: TaskFormDialogProps) {
+  const isMobile = useMediaQuery('(max-width: 767px)')
   const [title, setTitle] = useState(task?.title ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'normal')
@@ -52,8 +54,8 @@ export function TaskFormDialog({ open, onClose, onSave, todayKey, task }: TaskFo
     <ResponsiveDialog
       open={open}
       onClose={onClose}
-      title={task ? 'Edit task' : 'Add a one-time task'}
-      description="Tasks are for one-time actions. If it repeats, make it a habit instead."
+      title={task ? 'Edit task' : 'Add a task'}
+      description="One-time action. Repeats belong in Habits."
       size="md"
       footer={
         <>
@@ -64,7 +66,6 @@ export function TaskFormDialog({ open, onClose, onSave, todayKey, task }: TaskFo
     >
       <form id="task-form" className="data-form" onSubmit={submit}>
         <label className="data-field"><span>Task</span><input required maxLength={120} autoFocus value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label className="data-field"><span>Description <small>(optional)</small></span><textarea rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
         <div className="data-form__row">
           <label className="data-field"><span>Priority</span><select value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option></select></label>
           <label className="data-field"><span>Category</span><input value={category} onChange={(event) => setCategory(event.target.value)} maxLength={40} /></label>
@@ -73,8 +74,12 @@ export function TaskFormDialog({ open, onClose, onSave, todayKey, task }: TaskFo
           <label className="data-field"><span>Due date</span><input type="date" required value={dueDate} onChange={(event) => setDueDate(event.target.value)} /></label>
           <label className="data-field"><span>Time <small>(optional)</small></span><input type="time" value={scheduledTime} onChange={(event) => setScheduledTime(event.target.value)} /></label>
         </div>
-        <label className="data-field"><span>Estimated minutes</span><input type="number" min="1" max="1440" value={estimatedDuration} onChange={(event) => setEstimatedDuration(Number(event.target.value))} /></label>
-        <label className="data-field"><span>Notes <small>(optional)</small></span><textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+        <details className="habit-form__details" open={!isMobile}>
+          <summary>Details (optional)</summary>
+          <label className="data-field"><span>Description</span><textarea rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+          <label className="data-field"><span>Minutes</span><input type="number" min="1" max="1440" value={estimatedDuration} onChange={(event) => setEstimatedDuration(Number(event.target.value))} /></label>
+          <label className="data-field"><span>Notes</span><textarea rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+        </details>
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>
     </ResponsiveDialog>

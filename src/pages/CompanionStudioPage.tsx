@@ -19,6 +19,7 @@ import type {
   CompanionPersonalityPreset,
 } from '../domain/companion/types'
 import { usePreviewData } from '../state/preview-data'
+import { ConfirmSheet } from '../components/ui/ConfirmSheet'
 import './companion-studio.css'
 
 type StudioTab = 'character' | 'personality' | 'memory' | 'settings' | 'tutorials'
@@ -116,6 +117,7 @@ export function CompanionStudioPage() {
   const [previewScenario, setPreviewScenario] = useState<CompanionEventType>('HABIT_COMPLETED')
   const [draftState, setDraftState] = useState<{ baseUpdatedAt: string; value: CompanionProfile } | null>(null)
   const [savedMessage, setSavedMessage] = useState('')
+  const [pendingConfirm, setPendingConfirm] = useState<{ title: string; message: string; confirmLabel: string; action: () => Promise<void> } | null>(null)
 
   const draft = draftState?.baseUpdatedAt === companionProfile.updatedAt ? draftState.value : companionProfile
   const dirty = JSON.stringify(draft) !== JSON.stringify(companionProfile)
@@ -149,15 +151,17 @@ export function CompanionStudioPage() {
       setError(cause instanceof Error ? cause.message : 'Could not save your companion settings.')
     }
   }
-  const resetProfile = async () => {
-    if (!window.confirm('Reset your companion’s name, character, appearance and settings to their defaults? Memories and activity history are kept.')) return
-    try {
-      await resetCompanion()
-      setDraftState(null)
-      setSavedMessage('Companion settings reset. Memory and activity history were kept.')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not reset companion settings.')
-    }
+  const resetProfile = () => {
+    setPendingConfirm({
+      title: 'Reset companion?',
+      message: 'Name, character, appearance and settings return to defaults. Memories and history stay.',
+      confirmLabel: 'Reset',
+      action: async () => {
+        await resetCompanion()
+        setDraftState(null)
+        setSavedMessage('Companion settings reset. Memory and history kept.')
+      },
+    })
   }
   const visibleCharacters = COMPANION_CHARACTERS_CATALOG.filter((character) => category === 'all' || character.category === category)
   const baseAccessories = COMPANION_CHARACTERS_CATALOG.find((item) => item.id === draft.characterId)?.accessories ?? []
@@ -191,7 +195,7 @@ export function CompanionStudioPage() {
         <div>
           <p className="eyebrow">Companion Studio · private and local</p>
           <h1 className="page-title">Meet your companion.</h1>
-          <p className="page-description">A character with a style you choose and responses based on activity you record in ToDoom.</p>
+          <p className="page-description m-hide">Your character, your style — responding to activity you record.</p>
         </div>
         <div className="companion-studio__head-actions">
           <Badge tone="info" icon={<ShieldCheck size={13} />}>No remote AI</Badge>
@@ -374,9 +378,12 @@ export function CompanionStudioPage() {
               <div className="companion-studio__section">
                 <div className="companion-studio__section-head">
                   <div><p className="eyebrow">Local memory</p><h2>What {draft.name} remembers</h2></div>
-                  <Button variant="ghost" size="sm" onClick={() => {
-                    if (window.confirm('Clear all companion memories? This does not delete habits or progress.')) void runCompanionAction(clearCompanionMemory, 'Could not clear companion memories.')
-                  }}>Clear memories</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setPendingConfirm({
+                    title: 'Clear memories?',
+                    message: 'Saved companion memories will be removed. Habits and progress are untouched.',
+                    confirmLabel: 'Clear memories',
+                    action: () => runCompanionAction(clearCompanionMemory, 'Could not clear companion memories.'),
+                  })}>Clear memories</Button>
                 </div>
                 <p className="form-hint">Memory uses selected routine context and milestones only. Journal text is never collected or analyzed.</p>
                 {companionMemories.length ? (
@@ -394,9 +401,12 @@ export function CompanionStudioPage() {
                   {companionInteractions.slice(0, 6).map((item) => (
                     <p key={item.id}><span>{COMPANION_MOOD_LABELS[item.expression]}</span>{item.message}</p>
                   ))}
-                  <Button variant="secondary" size="sm" onClick={() => {
-                    if (window.confirm('Clear companion event and message history? Saved memories will remain.')) void runCompanionAction(clearCompanionHistory, 'Could not clear companion history.')
-                  }}>Clear interaction history</Button>
+                  <Button variant="secondary" size="sm" onClick={() => setPendingConfirm({
+                    title: 'Clear message history?',
+                    message: 'Companion events and messages will be removed. Saved memories remain.',
+                    confirmLabel: 'Clear history',
+                    action: () => runCompanionAction(clearCompanionHistory, 'Could not clear companion history.'),
+                  })}>Clear interaction history</Button>
                 </div>
               </div>
             )}
@@ -450,6 +460,15 @@ export function CompanionStudioPage() {
             {savedMessage && <p role="status">{savedMessage}</p>}
             <Button variant="primary" disabled={!dirty} onClick={() => void saveDraft()}>Save companion settings</Button>
           </div>
+          <ConfirmSheet
+            open={Boolean(pendingConfirm)}
+            title={pendingConfirm?.title ?? ''}
+            message={pendingConfirm?.message ?? ''}
+            confirmLabel={pendingConfirm?.confirmLabel ?? 'Confirm'}
+            destructive
+            onClose={() => setPendingConfirm(null)}
+            onConfirm={() => void pendingConfirm?.action()}
+          />
         </section>
       </div>
     </div>

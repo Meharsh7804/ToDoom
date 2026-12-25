@@ -237,9 +237,9 @@ export function GrowthPage() {
       <header className="page-head">
         <p className="eyebrow">Your growth, in context</p>
         <h1 className="page-title">Notice who you’re becoming.</h1>
-        <p className="page-head__sub">Every measure comes from your saved routines. Consistency means on-time completed scheduled occurrences divided by eligible scheduled occurrences; skipped and partial records are shown separately.</p>
+        <p className="page-head__sub m-hide">From your saved routines — scheduled days only. Skipped and partial are shown separately.</p>
       </header>
-      <CompanionMoment mood="thinking" message="Your saved activity can help you notice patterns over time." detail="The Growth page reflects records from your scheduled routines, not a score of who you are." companionSize="sm" eventTypes={['CONSISTENCY_IMPROVED', 'CONSISTENCY_DECLINED', 'PERSONAL_RECORD_ACHIEVED', 'HABIT_STREAK_MILESTONE']} />
+      <CompanionMoment mood="thinking" message="Patterns from your saved activity." detail="Scheduled routines only — not a score of who you are." companionSize="sm" eventTypes={['CONSISTENCY_IMPROVED', 'CONSISTENCY_DECLINED', 'PERSONAL_RECORD_ACHIEVED', 'HABIT_STREAK_MILESTONE']} />
       <TutorialCallout tutorialId="growth-basics" />
 
       <Card padding="md" className="analytics-filter">

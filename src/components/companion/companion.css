@@ -996,6 +996,12 @@
   scroll-margin-block: var(--space-6);
 }
 
+/* Text targets (page titles, section headings) should not get a boxed outline;
+   the highlight keeps its stacking and scroll behaviour only. */
+[data-tutorial-highlight='true']:is(h1, h2, h3, h4, h5, h6) {
+  outline: none;
+}
+
 @media (max-width: 480px) {
   .tutorial-callout__actions {
     justify-content: space-between;

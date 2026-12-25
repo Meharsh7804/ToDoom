@@ -58,6 +58,7 @@ export function FloatingDock() {
             <NavLink
               key={item.to}
               to={item.to}
+              aria-label={item.label}
               className={({ isActive }) => ['dock__item', isActive ? 'is-active' : ''].filter(Boolean).join(' ')}
             >
               {({ isActive }) => (
@@ -65,7 +66,7 @@ export function FloatingDock() {
                   <span className="dock__icon">
                     <Icon size={20} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />
                   </span>
-                  <span className="dock__label">{item.label}</span>
+                  <span className="dock__label">{item.shortLabel ?? item.label}</span>
                 </>
               )}
             </NavLink>

@@ -6,6 +6,7 @@ import { MobileTopBar } from '../components/navigation/MobileTopBar'
 import { Sidebar } from '../components/navigation/Sidebar'
 import { TabletRail } from '../components/navigation/TabletRail'
 import { CompanionPanel } from '../components/companion/CompanionPanel'
+import { MomoPresence } from '../components/companion/MomoPresence'
 import { ThemeDialog } from '../components/theme/ThemeDialog'
 import { usePreviewData } from '../state/preview-data'
 import { addCalendarDays, isHabitScheduledOn } from '../domain/habits/scheduling'
@@ -31,18 +32,18 @@ export function AppShell() {
         ...basePanel,
         context: `${completedToday + completedTasks} of ${scheduledToday + todayTasks.length} planned activities kept`,
         message: completedToday + completedTasks === 0
-          ? `Welcome${profile?.displayName ? `, ${profile.displayName}` : ''}. We can start small today.`
+          ? `Welcome${profile?.displayName ? `, ${profile.displayName}` : ''}. Start small today.`
           : completedToday + completedTasks === scheduledToday + todayTasks.length
-            ? 'You completed the activities you planned. Take a moment to appreciate that.'
-            : `You have recorded ${completedToday + completedTasks} small ${completedToday + completedTasks === 1 ? 'win' : 'wins'} today.`,
-        detail: 'A day does not need to be perfect to count.',
+            ? 'Everything planned is done. Lovely.'
+            : `${completedToday + completedTasks} small ${completedToday + completedTasks === 1 ? 'win' : 'wins'} today.`,
+        detail: 'Perfect isn’t required for today to count.',
       }
     : basePanel && location.pathname === '/growth'
       ? {
           ...basePanel,
           context: `${completions.filter((item) => item.scheduledDate >= addCalendarDays(todayKey, -29) && item.scheduledDate <= todayKey && item.status !== 'skipped').length} saved habit actions in the last 30 days`,
-          message: 'Your saved activity can help you notice patterns over time.',
-          detail: 'The Growth page shows records from your own scheduled habits.',
+          message: 'Patterns from your last 30 days.',
+          detail: 'Scheduled habits only — not a score.',
         }
       : basePanel
 
@@ -85,6 +86,7 @@ export function AppShell() {
       {panelConfig && <CompanionPanel config={panelConfig} />}
 
       <FloatingDock />
+      <MomoPresence />
       <ThemeDialog open={themeDialogOpen} onClose={() => setThemeDialogOpen(false)} />
     </div>
   )

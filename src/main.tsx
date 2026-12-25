@@ -19,6 +19,7 @@ import './layouts/app-shell.css'
 import './pages/pages.css'
 import './pages/progression.css'
 import './pages/world.css'
+import './styles/mobile.css'
 
 import App from './App'
 

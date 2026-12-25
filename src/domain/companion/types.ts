@@ -40,7 +40,7 @@ export type CompanionCelebrationIntensity = 'subtle' | 'balanced' | 'expressive'
 export type CompanionReminderStyle = 'gentle' | 'direct' | 'strict'
 export type CompanionCommunication = 'short' | 'balanced' | 'detailed'
 export type CompanionInteractionFrequency = 'minimal' | 'balanced' | 'frequent'
-export type CompanionAccessory = 'none' | 'scarf' | 'leaf-pin' | 'glasses' | 'halo' | 'bow'
+export type CompanionAccessory = 'none' | 'scarf' | 'leaf-pin' | 'glasses' | 'halo' | 'bow' | 'growth-bloom' | 'star-pin'
 export type CompanionBackground = 'none' | 'garden' | 'dusk' | 'orbit'
 export type CompanionEyeStyle = 'soft' | 'bright' | 'focused'
 
@@ -80,7 +80,7 @@ export interface CompanionProfile {
   interactionSettings: CompanionInteractionSettings
   evolution: {
     stage: 'new' | 'familiar' | 'growing' | 'experienced'
-    source: 'future-progression'
+    source: 'future-progression' | 'phase4-progression'
   }
   createdAt: string
   updatedAt: string
@@ -100,6 +100,7 @@ export type CompanionEventType =
   | 'HABIT_TARGET_CHANGED'
   | 'TASK_CREATED'
   | 'TASK_COMPLETED'
+  | 'TASK_UNDONE'
   | 'TASK_POSTPONED'
   | 'TASK_RESCHEDULED'
   | 'WEEKLY_REVIEW_COMPLETED'
@@ -119,6 +120,9 @@ export interface CompanionEventContext {
   taskPriority?: string
   streak?: number
   completedCount?: number
+  activityDate?: string
+  completionTier?: 'minimum' | 'target'
+  taskEstimatedDuration?: number
   activityCount?: number
   goal?: string
   currentConsistency?: number

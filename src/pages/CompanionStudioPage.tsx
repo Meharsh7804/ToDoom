@@ -7,6 +7,7 @@ import { Card } from '../components/ui/Card'
 import { Companion } from '../components/companion/Companion'
 import { COMPANION_MOODS, COMPANION_MOOD_LABELS, type CompanionMood } from '../components/companion/moods'
 import { COMPANION_CHARACTERS_CATALOG, COMPANION_PALETTES, PERSONALITY_PRESETS } from '../domain/companion/catalog'
+import { COLLECTIBLES } from '../domain/progression/catalog'
 import { createCompanionEvent, createCompanionInteraction } from '../domain/companion/engine'
 import { COMPANION_TUTORIALS } from '../domain/companion/tutorials'
 import type {
@@ -99,6 +100,7 @@ export function CompanionStudioPage() {
     companionMemories,
     companionInteractions,
     companionTutorials,
+    userUnlocks,
     updateCompanionProfile,
     resetCompanion,
     deleteCompanionMemory,
@@ -158,6 +160,14 @@ export function CompanionStudioPage() {
     }
   }
   const visibleCharacters = COMPANION_CHARACTERS_CATALOG.filter((character) => category === 'all' || character.category === category)
+  const baseAccessories = COMPANION_CHARACTERS_CATALOG.find((item) => item.id === draft.characterId)?.accessories ?? []
+  const unlockedAccessories = userUnlocks.flatMap((unlock) => {
+    const reward = COLLECTIBLES.find((item) => item.id === unlock.rewardId)
+    return reward?.category === 'companion-accessory' && reward.companionAccessory
+      ? [reward.companionAccessory]
+      : []
+  })
+  const accessoryOptions = [...new Set([...baseAccessories, ...unlockedAccessories])]
   const previewInteraction = createCompanionInteraction(
     createCompanionEvent({
       eventType: previewScenario,
@@ -298,7 +308,7 @@ export function CompanionStudioPage() {
                   <label className="companion-studio__field">
                     <span>Accessory</span>
                     <select value={draft.appearance.accessory} onChange={(event) => updateAppearance({ accessory: event.target.value as CompanionAppearance['accessory'] })}>
-                      {COMPANION_CHARACTERS_CATALOG.find((item) => item.id === draft.characterId)?.accessories.map((accessory) =>
+                      {accessoryOptions.map((accessory) =>
                         <option key={accessory} value={accessory}>{accessory.replace('-', ' ')}</option>,
                       )}
                     </select>

@@ -21,6 +21,7 @@ const importantEvents = new Set<CompanionEventType>([
 
 const quietEvents = new Set<CompanionEventType>([
   'HABIT_UNDONE',
+  'TASK_UNDONE',
   'JOURNAL_ENTRY_CREATED',
   'COMPANION_PROFILE_UPDATED',
 ])
@@ -46,6 +47,7 @@ const expressions: Record<CompanionEventType, CompanionExpression> = {
   HABIT_TARGET_CHANGED: 'thinking',
   TASK_CREATED: 'curious',
   TASK_COMPLETED: 'happy',
+  TASK_UNDONE: 'supportive',
   TASK_POSTPONED: 'thinking',
   TASK_RESCHEDULED: 'thinking',
   WEEKLY_REVIEW_COMPLETED: 'thinking',
@@ -71,6 +73,7 @@ const responses: Record<CompanionEventType, readonly string[]> = {
   HABIT_TARGET_CHANGED: ['Adjusting the target is part of making a routine fit your real life.', 'A useful plan can change when you learn what works.'],
   TASK_CREATED: ['That is on the list. You can keep the next step clear and manageable.', 'One task captured; now it does not have to live in your head.'],
   TASK_COMPLETED: ['That task is done. Nice to have one less thing taking up space.', 'You followed through on that task. Take the win.'],
+  TASK_UNDONE: ['Changed your task record? Honest tracking is useful tracking.', 'No pressure to make the record look perfect.'],
   TASK_POSTPONED: ['Still on your list. Want to make the next step smaller or choose a better time?', 'Plans can move. Let’s make sure the new timing works for you.'],
   TASK_RESCHEDULED: ['You adjusted the plan instead of forcing it. That is useful information.', 'A more realistic time can be the right next step.'],
   WEEKLY_REVIEW_COMPLETED: ['You made time to notice what is working. That can help next week feel more intentional.', 'A thoughtful review is progress too. Keep the next adjustment practical.'],

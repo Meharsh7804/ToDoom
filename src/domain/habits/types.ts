@@ -5,6 +5,17 @@ import type {
   CompanionProfile,
   CompanionTutorialRecord,
 } from '../companion/types'
+import type {
+  CelebrationRecord,
+  LevelHistoryEntry,
+  ProgressionEventReceipt,
+  ProgressionProfile,
+  RewardTransaction,
+  UserAchievement,
+  UserQuest,
+  UserUnlock,
+  WorldLayout,
+} from '../progression/types'
 
 export const HABIT_CATEGORIES = [
   'Health',
@@ -153,7 +164,7 @@ export interface PersonalMilestone {
 }
 
 export interface LocalDataSnapshot {
-  version: 1 | 2 | 3
+  version: 1 | 2 | 3 | 4
   exportedAt: string
   profile: UserProfile | null
   habits: Habit[]
@@ -168,4 +179,13 @@ export interface LocalDataSnapshot {
   companionInteractions?: CompanionInteraction[]
   companionEvents?: CompanionEvent[]
   companionTutorials?: CompanionTutorialRecord[]
+  progressionProfile?: ProgressionProfile | null
+  rewardTransactions?: RewardTransaction[]
+  progressionReceipts?: ProgressionEventReceipt[]
+  levelHistory?: LevelHistoryEntry[]
+  userUnlocks?: UserUnlock[]
+  userQuests?: UserQuest[]
+  worldLayout?: WorldLayout | null
+  userAchievements?: UserAchievement[]
+  celebrationHistory?: CelebrationRecord[]
 }

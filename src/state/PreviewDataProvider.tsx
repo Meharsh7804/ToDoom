@@ -3,10 +3,16 @@ import {
   clearCompanionHistory as clearCompanionHistoryRecords,
   clearCompanionMemories as clearCompanionMemoryRecords,
   deleteRecord,
+  loadProgressionData,
   loadLocalData,
+  processProgressionEvent as persistProgressionEvent,
   saveCompanionActivity,
+  saveProgressionProfile,
+  saveProgressionQuest,
   saveRecord,
   saveRecords,
+  saveWorldLayout as persistWorldLayout,
+  setRewardEquipped as persistRewardEquipped,
 } from '../persistence/database'
 import { addCalendarDays, calculateStreak, isHabitScheduledOn, localDateKey } from '../domain/habits/scheduling'
 import { calculateHabitAdherence, detectMilestones } from '../domain/analytics/analytics'
@@ -16,6 +22,15 @@ import {
   createMemoryForEvent,
 } from '../domain/companion/engine'
 import { createDefaultCompanionProfile } from '../domain/companion/types'
+import {
+  activateProgressionQuest as createProgressionQuest,
+  createUpdatedWorldLayout,
+  getCollectible,
+  getLevelState,
+  getProgressionEvolutionStage,
+  getTotalGrowthPoints,
+} from '../domain/progression/engine'
+import { createDefaultProgressionProfile, createDefaultWorldLayout } from '../domain/progression/types'
 import type {
   DailyReflection,
   Habit,
@@ -34,6 +49,16 @@ import type {
   CompanionProfile,
   CompanionTutorialRecord,
 } from '../domain/companion/types'
+import type {
+  CelebrationRecord,
+  LevelHistoryEntry,
+  ProgressionProfile,
+  RewardTransaction,
+  UserAchievement,
+  UserQuest,
+  UserUnlock,
+  WorldLayout,
+} from '../domain/progression/types'
 import type {
   MonthlyReflectionDraft,
   PreviewDataValue,
@@ -58,13 +83,32 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
   const [companionInteractions, setCompanionInteractions] = useState<CompanionInteraction[]>([])
   const [companionEvents, setCompanionEvents] = useState<CompanionEvent[]>([])
   const [companionTutorials, setCompanionTutorials] = useState<CompanionTutorialRecord[]>([])
+  const [progressionProfile, setProgressionProfile] = useState<ProgressionProfile>(() => createDefaultProgressionProfile())
+  const [rewardTransactions, setRewardTransactions] = useState<RewardTransaction[]>([])
+  const [levelHistory, setLevelHistory] = useState<LevelHistoryEntry[]>([])
+  const [userUnlocks, setUserUnlocks] = useState<UserUnlock[]>([])
+  const [userQuests, setUserQuests] = useState<UserQuest[]>([])
+  const [worldLayout, setWorldLayout] = useState<WorldLayout>(() => createDefaultWorldLayout())
+  const [userAchievements, setUserAchievements] = useState<UserAchievement[]>([])
+  const [celebrationHistory, setCelebrationHistory] = useState<CelebrationRecord[]>([])
   const [ready, setReady] = useState(false)
   const [error, setErrorState] = useState<string | null>(null)
   const [clock, setClock] = useState(() => new Date())
   const companionStartupChecked = useRef(false)
 
+  const applyProgressionData = useCallback((data: Awaited<ReturnType<typeof loadProgressionData>>) => {
+    if (data.progressionProfile) setProgressionProfile(data.progressionProfile)
+    setRewardTransactions(data.rewardTransactions ?? [])
+    setLevelHistory(data.levelHistory ?? [])
+    setUserUnlocks(data.userUnlocks ?? [])
+    setUserQuests(data.userQuests ?? [])
+    if (data.worldLayout) setWorldLayout(data.worldLayout)
+    setUserAchievements(data.userAchievements ?? [])
+    setCelebrationHistory(data.celebrationHistory ?? [])
+    if (data.companionProfile) setCompanionProfile(data.companionProfile)
+  }, [])
+
   const emitCompanionEvent = useCallback(async (draft: CompanionEventDraft) => {
-    if (!companionProfile.interactionSettings.enabled) return
     const baseEvent = createCompanionEvent(draft)
     const localHour = Number(new Intl.DateTimeFormat('en-US', {
       hour: 'numeric',
@@ -77,9 +121,19 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
           : 'night'
     const event = {
       ...baseEvent,
-      context: { ...baseEvent.context, timeOfDay: baseEvent.context.timeOfDay ?? timeOfDay },
+      context: {
+        ...baseEvent.context,
+        activityDate: baseEvent.context.activityDate ?? localDateKey(new Date(baseEvent.createdAt), profile?.timezone),
+        timeOfDay: baseEvent.context.timeOfDay ?? timeOfDay,
+      },
     }
-    if (companionEvents.some((item) => item.id === event.id)) return
+    try {
+      await persistProgressionEvent(event)
+      applyProgressionData(await loadProgressionData())
+    } catch (cause) {
+      setErrorState(`Your change was saved, but progression could not be updated: ${cause instanceof Error ? cause.message : 'local storage failed.'}`)
+    }
+    if (!companionProfile.interactionSettings.enabled || companionEvents.some((item) => item.id === event.id)) return
     const memory = companionProfile.interactionSettings.memoryEnabled ? createMemoryForEvent(event) : null
     const interaction = createCompanionInteraction(event, companionProfile, companionMemories, companionInteractions)
     const processed = { ...event, processedAt: nowIso() }
@@ -92,7 +146,7 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     setCompanionEvents((previous) => [processed, ...previous.filter((item) => item.id !== event.id)].slice(0, 250))
     if (memory) setCompanionMemories((previous) => [memory, ...previous.filter((item) => item.id !== memory.id)])
     if (interaction) setCompanionInteractions((previous) => [interaction, ...previous.filter((item) => item.id !== interaction.id)].slice(0, 100))
-  }, [companionEvents, companionInteractions, companionMemories, companionProfile, profile?.timezone])
+  }, [applyProgressionData, companionEvents, companionInteractions, companionMemories, companionProfile, profile?.timezone])
 
   useEffect(() => {
     const updateClock = () => setClock(new Date())
@@ -157,7 +211,8 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     setCompanionInteractions(data.companionInteractions ?? [])
     setCompanionEvents(data.companionEvents ?? [])
     setCompanionTutorials(data.companionTutorials ?? [])
-  }, [ensureCompanionProfile, synchronizeMilestones])
+    applyProgressionData(data)
+  }, [applyProgressionData, ensureCompanionProfile, synchronizeMilestones])
 
   const refresh = useCallback(async () => {
     await applySnapshot(await loadLocalData())
@@ -188,6 +243,7 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
         setCompanionInteractions(data.companionInteractions ?? [])
         setCompanionEvents(data.companionEvents ?? [])
         setCompanionTutorials(data.companionTutorials ?? [])
+        applyProgressionData(data)
       })
       .catch((cause: unknown) => {
         if (active) setErrorState(cause instanceof Error ? cause.message : 'Could not load your local data.')
@@ -198,7 +254,7 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [ensureCompanionProfile, synchronizeMilestones])
+  }, [applyProgressionData, ensureCompanionProfile, synchronizeMilestones])
 
   const todayKey = localDateKey(clock, profile?.timezone)
   useEffect(() => {
@@ -279,6 +335,16 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
 
   const updateCompanionProfile = useCallback<PreviewDataValue['updateCompanionProfile']>(async (draft) => {
     const timestamp = nowIso()
+    const specialUnlocks = userUnlocks.filter((unlock) => {
+      const reward = getCollectible(unlock.rewardId)
+      return reward?.category === 'companion-accessory'
+    })
+    const selectedUnlock = specialUnlocks.find((unlock) =>
+      getCollectible(unlock.rewardId)?.companionAccessory === draft.appearance.accessory,
+    )
+    if (['growth-bloom', 'star-pin'].includes(draft.appearance.accessory) && !selectedUnlock) {
+      throw new Error('Unlock this companion keepsake before equipping it.')
+    }
     const next: CompanionProfile = {
       ...draft,
       id: 'local',
@@ -286,18 +352,41 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       updatedAt: timestamp,
     }
     await saveRecord('companionProfiles', next)
+    await Promise.all(specialUnlocks.map((unlock) => persistRewardEquipped(
+      unlock.rewardId,
+      unlock.rewardId === selectedUnlock?.rewardId,
+    )))
+    setUserUnlocks((previous) => previous.map((unlock) =>
+      specialUnlocks.some((item) => item.rewardId === unlock.rewardId)
+        ? { ...unlock, equipped: unlock.rewardId === selectedUnlock?.rewardId }
+        : unlock,
+    ))
     setCompanionProfile(next)
     await emitCompanionEvent({ eventType: 'COMPANION_PROFILE_UPDATED', entityId: 'local', createdAt: timestamp })
     setErrorState(null)
-  }, [companionProfile.createdAt, emitCompanionEvent])
+  }, [companionProfile.createdAt, emitCompanionEvent, userUnlocks])
 
   const resetCompanion = useCallback<PreviewDataValue['resetCompanion']>(async () => {
     const defaults = createDefaultCompanionProfile(nowIso())
-    const next = { ...defaults, createdAt: companionProfile.createdAt }
+    const resolvedLevel = getLevelState(getTotalGrowthPoints(rewardTransactions)).level
+    const next = {
+      ...defaults,
+      createdAt: companionProfile.createdAt,
+      evolution: { stage: getProgressionEvolutionStage(resolvedLevel), source: 'phase4-progression' as const },
+    }
     await saveRecord('companionProfiles', next)
+    const accessoryUnlocks = userUnlocks.filter((unlock) =>
+      getCollectible(unlock.rewardId)?.category === 'companion-accessory',
+    )
+    await Promise.all(accessoryUnlocks.map((unlock) => persistRewardEquipped(unlock.rewardId, false)))
+    setUserUnlocks((previous) => previous.map((unlock) =>
+      accessoryUnlocks.some((item) => item.rewardId === unlock.rewardId)
+        ? { ...unlock, equipped: false }
+        : unlock,
+    ))
     setCompanionProfile(next)
     setErrorState(null)
-  }, [companionProfile.createdAt])
+  }, [companionProfile.createdAt, rewardTransactions, userUnlocks])
 
   const dismissCompanionInteraction = useCallback<PreviewDataValue['dismissCompanionInteraction']>(async (id) => {
     const existing = companionInteractions.find((item) => item.id === id)
@@ -343,6 +432,78 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     await Promise.all(companionTutorials.map((item) => deleteRecord('companionTutorials', item.id)))
     setCompanionTutorials([])
   }, [companionTutorials])
+
+  const setProgressionQuestsEnabled = useCallback<PreviewDataValue['setProgressionQuestsEnabled']>(async (enabled) => {
+    const next = { ...progressionProfile, questsEnabled: enabled, updatedAt: nowIso() }
+    await saveProgressionProfile(next)
+    setProgressionProfile(next)
+  }, [progressionProfile])
+
+  const activateProgressionQuest = useCallback<PreviewDataValue['activateProgressionQuest']>(async (questId) => {
+    if (!progressionProfile.questsEnabled) throw new Error('Optional quests are currently turned off.')
+    const quest = createProgressionQuest(questId, userQuests, nowIso(), todayKey)
+    if (!quest) throw new Error('This quest is already active or has been completed.')
+    await saveProgressionQuest(quest)
+    setUserQuests((previous) => [quest, ...previous])
+  }, [progressionProfile.questsEnabled, todayKey, userQuests])
+
+  const dismissProgressionQuest = useCallback<PreviewDataValue['dismissProgressionQuest']>(async (questId) => {
+    const existing = userQuests.find((quest) => quest.id === questId)
+    if (!existing || existing.status !== 'active') return
+    const next = { ...existing, status: 'dismissed' as const }
+    await saveProgressionQuest(next)
+    setUserQuests((previous) => previous.map((quest) => quest.id === questId ? next : quest))
+  }, [userQuests])
+
+  const saveWorldLayout = useCallback<PreviewDataValue['saveWorldLayout']>(async (backgroundId, objects) => {
+    const next = createUpdatedWorldLayout(worldLayout, backgroundId, objects, userUnlocks, nowIso())
+    if (!next) throw new Error('Choose only backgrounds and decorations you have unlocked.')
+    await persistWorldLayout(next)
+    setWorldLayout(next)
+    applyProgressionData(await loadProgressionData())
+  }, [applyProgressionData, userUnlocks, worldLayout])
+
+  const setRewardEquipped = useCallback<PreviewDataValue['setRewardEquipped']>(async (rewardId, equipped) => {
+    const collectible = getCollectible(rewardId)
+    if (!collectible) throw new Error('That keepsake is not available.')
+    if (collectible.category === 'companion-accessory') {
+      const accessory: CompanionProfile['appearance']['accessory'] = equipped
+        ? collectible.companionAccessory ?? 'none'
+        : companionProfile.appearance.accessory === collectible.companionAccessory
+          ? 'none'
+          : companionProfile.appearance.accessory
+      const next = {
+        ...companionProfile,
+        appearance: { ...companionProfile.appearance, accessory },
+        updatedAt: nowIso(),
+      }
+      await saveRecord('companionProfiles', next)
+      setCompanionProfile(next)
+      const accessoryUnlocks = userUnlocks.filter((unlock) =>
+        getCollectible(unlock.rewardId)?.category === 'companion-accessory',
+      )
+      await Promise.all(accessoryUnlocks.map((unlock) => persistRewardEquipped(
+        unlock.rewardId,
+        equipped && unlock.rewardId === rewardId,
+      )))
+      setUserUnlocks((previous) => previous.map((unlock) =>
+        accessoryUnlocks.some((item) => item.rewardId === unlock.rewardId)
+          ? { ...unlock, equipped: equipped && unlock.rewardId === rewardId }
+          : unlock,
+      ))
+      return
+    }
+    await persistRewardEquipped(rewardId, equipped)
+    setUserUnlocks((previous) => previous.map((unlock) => unlock.rewardId === rewardId ? { ...unlock, equipped } : unlock))
+  }, [companionProfile, userUnlocks])
+
+  const dismissCelebration = useCallback<PreviewDataValue['dismissCelebration']>(async (id) => {
+    const existing = celebrationHistory.find((item) => item.id === id)
+    if (!existing || existing.dismissedAt) return
+    const next = { ...existing, dismissedAt: nowIso() }
+    await saveRecord('celebrationHistory', next)
+    setCelebrationHistory((previous) => previous.map((item) => item.id === id ? next : item))
+  }, [celebrationHistory])
 
   const saveReflection = useCallback<PreviewDataValue['saveReflection']>(async (draft: ReflectionDraft, date) => {
     const existing = reflections.find((item) => item.date === date)
@@ -547,6 +708,7 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     setErrorState(null)
     const newMilestones = updatedMilestones.filter((item) => !milestones.some((known) => known.id === item.id))
     for (const milestone of newMilestones) {
+      if (milestone.achievedAt !== next.completedAt) continue
       await emitCompanionEvent({
         eventType: 'PERSONAL_RECORD_ACHIEVED',
         entityId: milestone.relatedEntityId ?? milestone.id,
@@ -556,7 +718,17 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       })
     }
     const habit = habits.find((item) => item.id === id)
-    if (status === 'completed' && existing?.status !== 'completed') {
+    const hadProgress = existing?.status === 'completed' || existing?.status === 'partial'
+    const hasProgress = status === 'completed' || status === 'partial'
+    if (hadProgress && existing?.status !== status) {
+      await emitCompanionEvent({
+        eventType: 'HABIT_UNDONE',
+        entityId: id,
+        createdAt: next.completedAt,
+        context: { habitName: habit?.name, activityDate: next.scheduledDate },
+      })
+    }
+    if (hasProgress && existing?.status !== status && (status === 'completed' || (status === 'partial' && (actualValue ?? 0) > 0))) {
       const streak = habit ? calculateStreak(habit, updatedCompletions, todayKey, profile?.timezone) : 0
       await emitCompanionEvent({
         eventType: 'HABIT_COMPLETED',
@@ -567,24 +739,21 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
           habitCategory: habit?.category,
           completedCount: updatedCompletions.filter((item) => item.status === 'completed').length,
           streak,
+          activityDate: next.scheduledDate,
+          completionTier: status === 'partial' || (
+            actualValue !== undefined && habit?.targetValue !== undefined && actualValue < habit.targetValue
+          ) ? 'minimum' : 'target',
         },
       })
-      if ([3, 7, 14, 30].includes(streak)) {
+      if (status === 'completed' && [3, 7, 14, 30].includes(streak)) {
         await emitCompanionEvent({
           eventType: 'HABIT_STREAK_MILESTONE',
           entityId: id,
           dedupeKey: `streak:${id}:${streak}`,
           createdAt: next.completedAt,
-          context: { habitName: habit?.name, streak },
+          context: { habitName: habit?.name, streak, activityDate: next.scheduledDate },
         })
       }
-    } else if ((existing?.status === 'completed' || existing?.status === 'partial') && status !== existing.status) {
-      await emitCompanionEvent({
-        eventType: 'HABIT_UNDONE',
-        entityId: id,
-        createdAt: next.completedAt,
-        context: { habitName: habit?.name },
-      })
     }
     await maybeCelebrateDailyPlan(updatedCompletions, tasks)
   }, [completions, habits, milestones, profile?.timezone, synchronizeMilestones, todayKey, emitCompanionEvent, maybeCelebrateDailyPlan, tasks])
@@ -603,7 +772,7 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
         eventType: 'HABIT_UNDONE',
         entityId: id,
         createdAt: nowIso(),
-        context: { habitName: habits.find((habit) => habit.id === id)?.name },
+        context: { habitName: habits.find((habit) => habit.id === id)?.name, activityDate: record.scheduledDate },
       })
     }
   }, [completions, habits, milestones, profile?.timezone, synchronizeMilestones, todayKey, emitCompanionEvent])
@@ -645,14 +814,14 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
         eventType: 'TASK_CREATED',
         entityId: next.id,
         createdAt: timestamp,
-        context: { taskTitle: next.title, taskPriority: next.priority },
+        context: { taskTitle: next.title, taskPriority: next.priority, taskEstimatedDuration: next.estimatedDuration },
       })
     } else if (existing.dueDate !== next.dueDate || existing.scheduledTime !== next.scheduledTime) {
       await emitCompanionEvent({
         eventType: next.dueDate > existing.dueDate ? 'TASK_POSTPONED' : 'TASK_RESCHEDULED',
         entityId: next.id,
         createdAt: timestamp,
-        context: { taskTitle: next.title, taskPriority: next.priority },
+        context: { taskTitle: next.title, taskPriority: next.priority, taskEstimatedDuration: next.estimatedDuration },
       })
     }
     return next.id
@@ -670,13 +839,30 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       await emitCompanionEvent({
         eventType: 'TASK_COMPLETED',
         entityId: id,
-        createdAt: updated.completedAt,
-        context: { taskTitle: task.title, taskPriority: task.priority },
+        createdAt: updated.completedAt ?? updated.updatedAt,
+        context: {
+          taskTitle: task.title,
+          taskPriority: task.priority,
+          taskEstimatedDuration: task.estimatedDuration,
+          activityDate: localDateKey(new Date(updated.completedAt ?? updated.updatedAt), profile?.timezone),
+        },
+      })
+    } else if (task.status === 'completed') {
+      await emitCompanionEvent({
+        eventType: 'TASK_UNDONE',
+        entityId: id,
+        createdAt: updated.updatedAt,
+        context: {
+          taskTitle: task.title,
+          taskPriority: task.priority,
+          taskEstimatedDuration: task.estimatedDuration,
+          activityDate: task.completedAt ? localDateKey(new Date(task.completedAt), profile?.timezone) : todayKey,
+        },
       })
     }
     const updatedTasks = tasks.map((item) => item.id === id ? updated : item)
     await maybeCelebrateDailyPlan(completions, updatedTasks)
-  }, [tasks, emitCompanionEvent, completions, maybeCelebrateDailyPlan])
+  }, [tasks, emitCompanionEvent, completions, maybeCelebrateDailyPlan, profile?.timezone, todayKey])
 
   const deleteTask = useCallback<PreviewDataValue['deleteTask']>(async (id) => {
     await deleteRecord('tasks', id)
@@ -715,6 +901,14 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       companionInteractions,
       companionEvents,
       companionTutorials,
+      progressionProfile,
+      rewardTransactions,
+      levelHistory,
+      userUnlocks,
+      userQuests,
+      worldLayout,
+      userAchievements,
+      celebrationHistory,
       profile,
       todayKey,
       completedHabits: scheduledHabits.filter((habit) =>
@@ -748,18 +942,27 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       saveCompanionTutorial,
       deleteCompanionTutorial,
       resetCompanionTutorials,
+      setProgressionQuestsEnabled,
+      activateProgressionQuest,
+      dismissProgressionQuest,
+      saveWorldLayout,
+      setRewardEquipped,
+      dismissCelebration,
       refresh,
       setError: setErrorState,
     }),
     [
       ready, error, habits, tasks, todaysTasks, completions, reflections, weeklyReflections, monthlyReflections,
       milestones, companionProfile, companionMemories, companionInteractions, companionEvents, companionTutorials,
+      progressionProfile, rewardTransactions, levelHistory, userUnlocks, userQuests, worldLayout, userAchievements,
+      celebrationHistory,
       profile, todayKey, scheduledHabits,
       toggleHabit, recordHabit, undoHabit, saveHabit, archiveHabit, reorderHabit,
       saveTask, toggleTask, deleteTask, reorderTask, saveProfile, saveReflection, saveWeeklyReflection,
       saveMonthlyReflection, deleteReflection, updateCompanionProfile, resetCompanion, emitCompanionEvent,
       dismissCompanionInteraction, deleteCompanionMemory, clearCompanionMemory, clearCompanionHistory,
-      saveCompanionTutorial, deleteCompanionTutorial, resetCompanionTutorials, refresh,
+      saveCompanionTutorial, deleteCompanionTutorial, resetCompanionTutorials, setProgressionQuestsEnabled,
+      activateProgressionQuest, dismissProgressionQuest, saveWorldLayout, setRewardEquipped, dismissCelebration, refresh,
     ],
   )
 

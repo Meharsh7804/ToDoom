@@ -209,6 +209,19 @@ export function Companion({
           {appearance?.accessory === 'leaf-pin' && (
             <path className="companion__leaf-pin" d="M112 57 Q124 45 133 49 Q129 61 116 63 Z" />
           )}
+          {appearance?.accessory === 'growth-bloom' && (
+            <g className="companion__growth-bloom">
+              <circle cx="121" cy="54" r="4" />
+              <circle cx="121" cy="47" r="3.5" />
+              <circle cx="127" cy="52" r="3.5" />
+              <circle cx="124" cy="59" r="3.5" />
+              <circle cx="117" cy="59" r="3.5" />
+              <circle cx="114" cy="52" r="3.5" />
+            </g>
+          )}
+          {appearance?.accessory === 'star-pin' && (
+            <path className="companion__star-pin" d="M120 44 L123 51 L131 52 L125 57 L127 65 L120 61 L113 65 L115 57 L109 52 L117 51 Z" />
+          )}
           {appearance?.accessory === 'glasses' && (
             <g className="companion__glasses">
               <circle cx="65" cy="84" r="11" />

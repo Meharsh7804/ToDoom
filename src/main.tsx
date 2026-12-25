@@ -18,6 +18,8 @@ import './components/habits/habits.css'
 import './components/rewards/rewards.css'
 import './layouts/app-shell.css'
 import './pages/pages.css'
+import './pages/progression.css'
+import './pages/world.css'
 
 import App from './App'
 

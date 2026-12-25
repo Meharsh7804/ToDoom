@@ -110,7 +110,9 @@
 }
 
 .companion__leaf-pin,
-.companion__bow {
+.companion__bow,
+.companion__growth-bloom,
+.companion__star-pin {
   fill: var(--companion-accent, var(--companion-leaf));
   stroke: var(--color-surface);
   stroke-width: 1.5;

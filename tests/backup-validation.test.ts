@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateSnapshot } from '../src/persistence/database.ts'
 import { createDefaultCompanionProfile } from '../src/domain/companion/types.ts'
+import { createDefaultProgressionSnapshot } from '../src/domain/progression/engine.ts'
 
 const validBackup = {
   version: 1,
@@ -118,6 +119,45 @@ test('backup validator accepts Phase 3 companion data without changing older bac
   assert.equal(validateSnapshot({ ...phaseThreeBackup, companionProfile: olderCompanionProfile }), true)
   assert.equal(validateSnapshot({ ...phaseThreeBackup, version: 2 }), true)
   assert.equal(validateSnapshot(validBackup), true)
+})
+
+test('backup validator accepts the additive Phase 4 progression stores and rejects malformed ledger data', () => {
+  const timestamp = '2025-06-01T00:00:00.000Z'
+  const progression = createDefaultProgressionSnapshot(timestamp)
+  const phaseFourBackup = {
+    ...validBackup,
+    version: 4,
+    weeklyReflections: [],
+    monthlyReflections: [],
+    milestones: [],
+    companionProfile: createDefaultCompanionProfile(timestamp),
+    companionMemories: [],
+    companionInteractions: [],
+    companionEvents: [],
+    companionTutorials: [],
+    progressionProfile: progression.progressionProfile,
+    rewardTransactions: [],
+    progressionReceipts: [],
+    levelHistory: [],
+    userUnlocks: [],
+    userQuests: [],
+    worldLayout: progression.worldLayout,
+    userAchievements: [],
+    celebrationHistory: [],
+  }
+  assert.equal(validateSnapshot(phaseFourBackup), true)
+  assert.equal(validateSnapshot({ ...phaseFourBackup, rewardTransactions: [{
+    id: 'invalid',
+    eventId: 'unprocessed',
+    sourceType: 'habit',
+    sourceId: 'h1:2025-06-01',
+    rewardType: 'growth-points',
+    amount: -5,
+    reason: 'Invalid reversal without source',
+    activityDate: '2025-06-01',
+    createdAt: timestamp,
+  }] }), false)
+  assert.equal(validateSnapshot({ ...phaseFourBackup, worldLayout: { ...progression.worldLayout!, backgroundId: 'locked-room' } }), false)
 })
 
 test('backup validator rejects malformed records, invalid dates, duplicates and orphan history', () => {

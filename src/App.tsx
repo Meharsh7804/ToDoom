@@ -8,6 +8,7 @@ import { GrowthPage } from './pages/GrowthPage'
 import { ReviewsPage } from './pages/ReviewsPage'
 import { CompanionStudioPage } from './pages/CompanionStudioPage'
 import { RewardsPage } from './pages/RewardsPage'
+import { WorldPage } from './pages/WorldPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { CalendarPage } from './pages/CalendarPage'
@@ -45,6 +46,7 @@ export default function App() {
               <Route path="/reviews" element={<ReviewsPage />} />
               <Route path="/companion" element={<CompanionStudioPage />} />
               <Route path="/rewards" element={<RewardsPage />} />
+              <Route path="/world" element={<WorldPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

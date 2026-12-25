@@ -18,6 +18,16 @@ import type {
   CompanionProfile,
   CompanionTutorialRecord,
 } from '../domain/companion/types'
+import type {
+  CelebrationRecord,
+  LevelHistoryEntry,
+  ProgressionProfile,
+  RewardTransaction,
+  UserAchievement,
+  UserQuest,
+  UserUnlock,
+  WorldLayout,
+} from '../domain/progression/types'
 
 export interface HabitDraft extends Omit<Habit, 'id' | 'createdAt' | 'updatedAt' | 'order'> {}
 export interface TaskDraft extends Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'completedAt' | 'order'> {}
@@ -41,6 +51,14 @@ export interface PreviewDataValue {
   companionInteractions: CompanionInteraction[]
   companionEvents: CompanionEvent[]
   companionTutorials: CompanionTutorialRecord[]
+  progressionProfile: ProgressionProfile
+  rewardTransactions: RewardTransaction[]
+  levelHistory: LevelHistoryEntry[]
+  userUnlocks: UserUnlock[]
+  userQuests: UserQuest[]
+  worldLayout: WorldLayout
+  userAchievements: UserAchievement[]
+  celebrationHistory: CelebrationRecord[]
   profile: UserProfile | null
   todayKey: string
   completedHabits: number
@@ -72,6 +90,12 @@ export interface PreviewDataValue {
   saveCompanionTutorial: (tutorialId: string, status: CompanionTutorialRecord['status']) => Promise<void>
   deleteCompanionTutorial: (tutorialId: string) => Promise<void>
   resetCompanionTutorials: () => Promise<void>
+  setProgressionQuestsEnabled: (enabled: boolean) => Promise<void>
+  activateProgressionQuest: (questId: string) => Promise<void>
+  dismissProgressionQuest: (questId: string) => Promise<void>
+  saveWorldLayout: (backgroundId: string, objects: WorldLayout['objects']) => Promise<void>
+  setRewardEquipped: (rewardId: string, equipped: boolean) => Promise<void>
+  dismissCelebration: (id: string) => Promise<void>
   refresh: () => Promise<void>
   setError: (message: string | null) => void
 }

@@ -16,11 +16,26 @@ import type {
   CompanionProfile,
   CompanionTutorialRecord,
 } from '../domain/companion/types'
+import type {
+  CelebrationRecord,
+  LevelHistoryEntry,
+  ProgressionEvent,
+  ProgressionEventReceipt,
+  ProgressionProfile,
+  RewardTransaction,
+  UserAchievement,
+  UserQuest,
+  UserUnlock,
+  WorldLayout,
+} from '../domain/progression/types'
+import { createDefaultProgressionProfile, createDefaultWorldLayout } from '../domain/progression/types.ts'
+import { processProgressionEvent as processProgressionTransition, validateWorldLayout } from '../domain/progression/engine.ts'
+import { ACHIEVEMENTS, COLLECTIBLES, QUEST_DEFINITIONS, WORLD_BACKGROUNDS } from '../domain/progression/catalog.ts'
 import { HABIT_CATEGORIES } from '../domain/habits/types.ts'
 import { localDateKey } from '../domain/habits/scheduling.ts'
 
 const DATABASE_NAME = 'todoom-local'
-const DATABASE_VERSION = 3
+const DATABASE_VERSION = 4
 type StoreName =
   | 'profile'
   | 'habits'
@@ -35,6 +50,15 @@ type StoreName =
   | 'companionInteractions'
   | 'companionEvents'
   | 'companionTutorials'
+  | 'progressionProfiles'
+  | 'rewardTransactions'
+  | 'progressionReceipts'
+  | 'levelHistory'
+  | 'userUnlocks'
+  | 'userQuests'
+  | 'worldLayouts'
+  | 'userAchievements'
+  | 'celebrationHistory'
 
 let databasePromise: Promise<IDBDatabase> | undefined
 
@@ -75,6 +99,21 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('companionTutorials')) {
         db.createObjectStore('companionTutorials', { keyPath: 'id' }).createIndex('by-tutorial-id', 'tutorialId', { unique: true })
       }
+      if (!db.objectStoreNames.contains('progressionProfiles')) db.createObjectStore('progressionProfiles', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('rewardTransactions')) {
+        db.createObjectStore('rewardTransactions', { keyPath: 'id' }).createIndex('by-activity-date', 'activityDate')
+      }
+      if (!db.objectStoreNames.contains('progressionReceipts')) {
+        db.createObjectStore('progressionReceipts', { keyPath: 'id' }).createIndex('by-event-id', 'eventId', { unique: true })
+      }
+      if (!db.objectStoreNames.contains('levelHistory')) db.createObjectStore('levelHistory', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('userUnlocks')) db.createObjectStore('userUnlocks', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('userQuests')) db.createObjectStore('userQuests', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('worldLayouts')) db.createObjectStore('worldLayouts', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('userAchievements')) db.createObjectStore('userAchievements', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('celebrationHistory')) {
+        db.createObjectStore('celebrationHistory', { keyPath: 'id' }).createIndex('by-created-at', 'createdAt')
+      }
     }
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close()
@@ -110,16 +149,34 @@ async function transact<T>(
   return value
 }
 
+async function ensureProgressionDefaults(): Promise<void> {
+  await transact(['progressionProfiles', 'worldLayouts'], 'readwrite', async (tx) => {
+    const [profiles, layouts] = await Promise.all([
+      requestResult<ProgressionProfile[]>(tx.objectStore('progressionProfiles').getAll()),
+      requestResult<WorldLayout[]>(tx.objectStore('worldLayouts').getAll()),
+    ])
+    const writes: Promise<unknown>[] = []
+    if (!profiles.length) writes.push(requestResult(tx.objectStore('progressionProfiles').put(createDefaultProgressionProfile())))
+    if (!layouts.length) writes.push(requestResult(tx.objectStore('worldLayouts').put(createDefaultWorldLayout())))
+    await Promise.all(writes)
+  })
+}
+
 export async function loadLocalData(): Promise<LocalDataSnapshot> {
+  await ensureProgressionDefaults()
   return transact(
     [
       'profile', 'habits', 'completions', 'tasks', 'reflections', 'weeklyReflections', 'monthlyReflections', 'milestones',
       'companionProfiles', 'companionMemories', 'companionInteractions', 'companionEvents', 'companionTutorials',
+      'progressionProfiles', 'rewardTransactions', 'progressionReceipts', 'levelHistory', 'userUnlocks', 'userQuests',
+      'worldLayouts', 'userAchievements', 'celebrationHistory',
     ],
     'readonly',
     async (tx) => {
     const [profiles, habits, completions, tasks, reflections, weeklyReflections, monthlyReflections, milestones,
-      companionProfiles, companionMemories, companionInteractions, companionEvents, companionTutorials] = await Promise.all([
+      companionProfiles, companionMemories, companionInteractions, companionEvents, companionTutorials,
+      progressionProfiles, rewardTransactions, progressionReceipts, levelHistory, userUnlocks, userQuests, worldLayouts,
+      userAchievements, celebrationHistory] = await Promise.all([
       requestResult<UserProfile[]>(tx.objectStore('profile').getAll()),
       requestResult<Habit[]>(tx.objectStore('habits').getAll()),
       requestResult<HabitCompletion[]>(tx.objectStore('completions').getAll()),
@@ -133,9 +190,18 @@ export async function loadLocalData(): Promise<LocalDataSnapshot> {
       requestResult<CompanionInteraction[]>(tx.objectStore('companionInteractions').getAll()),
       requestResult<CompanionEvent[]>(tx.objectStore('companionEvents').getAll()),
       requestResult<CompanionTutorialRecord[]>(tx.objectStore('companionTutorials').getAll()),
+      requestResult<ProgressionProfile[]>(tx.objectStore('progressionProfiles').getAll()),
+      requestResult<RewardTransaction[]>(tx.objectStore('rewardTransactions').getAll()),
+      requestResult<ProgressionEventReceipt[]>(tx.objectStore('progressionReceipts').getAll()),
+      requestResult<LevelHistoryEntry[]>(tx.objectStore('levelHistory').getAll()),
+      requestResult<UserUnlock[]>(tx.objectStore('userUnlocks').getAll()),
+      requestResult<UserQuest[]>(tx.objectStore('userQuests').getAll()),
+      requestResult<WorldLayout[]>(tx.objectStore('worldLayouts').getAll()),
+      requestResult<UserAchievement[]>(tx.objectStore('userAchievements').getAll()),
+      requestResult<CelebrationRecord[]>(tx.objectStore('celebrationHistory').getAll()),
     ])
     return {
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       profile: profiles[0] ?? null,
       habits: habits.sort((a, b) => a.order - b.order),
@@ -150,8 +216,55 @@ export async function loadLocalData(): Promise<LocalDataSnapshot> {
       companionInteractions: companionInteractions.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       companionEvents: companionEvents.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       companionTutorials,
+      progressionProfile: progressionProfiles[0] ?? createDefaultProgressionProfile(),
+      rewardTransactions: rewardTransactions.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      progressionReceipts,
+      levelHistory: levelHistory.sort((a, b) => a.level - b.level),
+      userUnlocks,
+      userQuests,
+      worldLayout: worldLayouts[0] ?? createDefaultWorldLayout(),
+      userAchievements,
+      celebrationHistory: celebrationHistory.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     }
   })
+}
+
+export async function loadProgressionData(): Promise<Pick<LocalDataSnapshot,
+  'progressionProfile' | 'rewardTransactions' | 'progressionReceipts' | 'levelHistory' | 'userUnlocks' |
+  'userQuests' | 'worldLayout' | 'userAchievements' | 'celebrationHistory' | 'companionProfile'>> {
+  return transact(
+    [
+      'progressionProfiles', 'rewardTransactions', 'progressionReceipts', 'levelHistory', 'userUnlocks', 'userQuests',
+      'worldLayouts', 'userAchievements', 'celebrationHistory', 'companionProfiles',
+    ],
+    'readonly',
+    async (tx) => {
+      const [profiles, transactions, receipts, levels, unlocks, quests, worlds, achievements, celebrations, companions] = await Promise.all([
+        requestResult<ProgressionProfile[]>(tx.objectStore('progressionProfiles').getAll()),
+        requestResult<RewardTransaction[]>(tx.objectStore('rewardTransactions').getAll()),
+        requestResult<ProgressionEventReceipt[]>(tx.objectStore('progressionReceipts').getAll()),
+        requestResult<LevelHistoryEntry[]>(tx.objectStore('levelHistory').getAll()),
+        requestResult<UserUnlock[]>(tx.objectStore('userUnlocks').getAll()),
+        requestResult<UserQuest[]>(tx.objectStore('userQuests').getAll()),
+        requestResult<WorldLayout[]>(tx.objectStore('worldLayouts').getAll()),
+        requestResult<UserAchievement[]>(tx.objectStore('userAchievements').getAll()),
+        requestResult<CelebrationRecord[]>(tx.objectStore('celebrationHistory').getAll()),
+        requestResult<CompanionProfile[]>(tx.objectStore('companionProfiles').getAll()),
+      ])
+      return {
+        progressionProfile: profiles[0] ?? createDefaultProgressionProfile(),
+        rewardTransactions: transactions.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        progressionReceipts: receipts,
+        levelHistory: levels.sort((a, b) => a.level - b.level),
+        userUnlocks: unlocks,
+        userQuests: quests,
+        worldLayout: worlds[0] ?? createDefaultWorldLayout(),
+        userAchievements: achievements,
+        celebrationHistory: celebrations.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        companionProfile: companions[0] ?? null,
+      }
+    },
+  )
 }
 
 export async function saveRecord(store: StoreName, value: object): Promise<void> {
@@ -196,6 +309,147 @@ export async function saveCompanionActivity(
   })
 }
 
+export async function processProgressionEvent(event: ProgressionEvent): Promise<boolean> {
+  return transact(
+    [
+      'progressionProfiles', 'rewardTransactions', 'progressionReceipts', 'levelHistory', 'userUnlocks', 'userQuests',
+      'worldLayouts', 'userAchievements', 'celebrationHistory', 'companionProfiles',
+    ],
+    'readwrite',
+    async (tx) => {
+      const [
+        profiles,
+        transactions,
+        receipts,
+        levels,
+        unlocks,
+        quests,
+        worldLayouts,
+        achievements,
+        celebrations,
+        companionProfiles,
+      ] = await Promise.all([
+        requestResult<ProgressionProfile[]>(tx.objectStore('progressionProfiles').getAll()),
+        requestResult<RewardTransaction[]>(tx.objectStore('rewardTransactions').getAll()),
+        requestResult<ProgressionEventReceipt[]>(tx.objectStore('progressionReceipts').getAll()),
+        requestResult<LevelHistoryEntry[]>(tx.objectStore('levelHistory').getAll()),
+        requestResult<UserUnlock[]>(tx.objectStore('userUnlocks').getAll()),
+        requestResult<UserQuest[]>(tx.objectStore('userQuests').getAll()),
+        requestResult<WorldLayout[]>(tx.objectStore('worldLayouts').getAll()),
+        requestResult<UserAchievement[]>(tx.objectStore('userAchievements').getAll()),
+        requestResult<CelebrationRecord[]>(tx.objectStore('celebrationHistory').getAll()),
+        requestResult<CompanionProfile[]>(tx.objectStore('companionProfiles').getAll()),
+      ])
+      const before = {
+        profile: profiles[0] ?? createDefaultProgressionProfile(),
+        transactions,
+        receipts,
+        levelHistory: levels,
+        unlocks,
+        quests,
+        achievements,
+        celebrations,
+        worldLayout: worldLayouts[0] ?? createDefaultWorldLayout(),
+        companionProfile: companionProfiles[0] ?? null,
+      }
+      const result = processProgressionTransition({
+        event,
+        ...before,
+      })
+      if (result.duplicate) return false
+
+      const additions = <T extends { id: string }>(previous: T[], next: T[]) => {
+        const existing = new Set(previous.map((record) => record.id))
+        return next.filter((record) => !existing.has(record.id))
+      }
+      const changedQuests = result.quests.filter((quest) => {
+        const previous = quests.find((item) => item.id === quest.id)
+        return !previous || JSON.stringify(previous) !== JSON.stringify(quest)
+      })
+      const writes: Promise<unknown>[] = [
+        requestResult(tx.objectStore('progressionProfiles').put(result.profile)),
+        requestResult(tx.objectStore('worldLayouts').put(result.worldLayout)),
+      ]
+      for (const [storeName, records] of [
+        ['rewardTransactions', additions(transactions, result.transactions)],
+        ['progressionReceipts', additions(receipts, result.receipts)],
+        ['levelHistory', additions(levels, result.levelHistory)],
+        ['userUnlocks', additions(unlocks, result.unlocks)],
+        ['userQuests', changedQuests],
+        ['userAchievements', additions(achievements, result.achievements)],
+        ['celebrationHistory', additions(celebrations, result.celebrations)],
+      ] as const) {
+        const store = tx.objectStore(storeName)
+        writes.push(...records.map((record) => requestResult(store.put(record))))
+      }
+      if (result.companionProfile) {
+        writes.push(requestResult(tx.objectStore('companionProfiles').put(result.companionProfile)))
+      }
+      await Promise.all(writes)
+      return true
+    },
+  )
+}
+
+export async function saveProgressionProfile(profile: ProgressionProfile): Promise<void> {
+  await saveRecord('progressionProfiles', profile)
+}
+
+export async function saveProgressionQuest(quest: UserQuest): Promise<void> {
+  await saveRecord('userQuests', quest)
+}
+
+export async function saveWorldLayout(layout: WorldLayout): Promise<void> {
+  await transact(['worldLayouts', 'userUnlocks'], 'readwrite', async (tx) => {
+    const unlocks = await requestResult<UserUnlock[]>(tx.objectStore('userUnlocks').getAll())
+    if (!validateWorldLayout(layout, unlocks)) throw new Error('That world item is not unlocked yet.')
+    const equippedRewards = new Set(layout.objects.map((object) => object.rewardId))
+    const background = WORLD_BACKGROUNDS.find((item) => item.id === layout.backgroundId)
+    if (background?.rewardId) equippedRewards.add(background.rewardId)
+    await Promise.all([
+      requestResult(tx.objectStore('worldLayouts').put(layout)),
+      ...unlocks
+        .filter((unlock) => {
+          const collectible = COLLECTIBLES.find((item) => item.id === unlock.rewardId)
+          return collectible?.category === 'decoration' || collectible?.category === 'background'
+        })
+        .map((unlock) => requestResult(
+          tx.objectStore('userUnlocks').put({ ...unlock, equipped: equippedRewards.has(unlock.rewardId) }),
+        )),
+    ])
+  })
+}
+
+export async function setRewardEquipped(rewardId: string, equipped: boolean): Promise<void> {
+  await transact(['userUnlocks'], 'readwrite', async (tx) => {
+    const unlocks = await requestResult<UserUnlock[]>(tx.objectStore('userUnlocks').getAll())
+    const unlock = unlocks.find((item) => item.rewardId === rewardId)
+    if (!unlock) throw new Error('That keepsake has not been unlocked.')
+    await requestResult(tx.objectStore('userUnlocks').put({ ...unlock, equipped }))
+  })
+}
+
+export async function clearProgressionData(): Promise<void> {
+  const stores: StoreName[] = [
+    'progressionProfiles', 'rewardTransactions', 'progressionReceipts', 'levelHistory', 'userUnlocks', 'userQuests',
+    'worldLayouts', 'userAchievements', 'celebrationHistory',
+  ]
+  await transact([...stores, 'companionProfiles'], 'readwrite', async (tx) => {
+    await Promise.all(stores.map((store) => requestResult(tx.objectStore(store).clear())))
+    await requestResult(tx.objectStore('progressionProfiles').put(createDefaultProgressionProfile()))
+    await requestResult(tx.objectStore('worldLayouts').put(createDefaultWorldLayout()))
+    const profiles = await requestResult<CompanionProfile[]>(tx.objectStore('companionProfiles').getAll())
+    const companion = profiles[0]
+    if (companion) {
+      await requestResult(tx.objectStore('companionProfiles').put({
+        ...companion,
+        evolution: { stage: 'new', source: 'future-progression' },
+        updatedAt: new Date().toISOString(),
+      }))
+    }
+  })
+}
+
 export async function clearCompanionMemories(): Promise<void> {
   await transact(['companionMemories'], 'readwrite', (tx) =>
     requestResult(tx.objectStore('companionMemories').clear()).then(() => undefined),
@@ -215,6 +469,8 @@ export async function replaceLocalData(snapshot: LocalDataSnapshot): Promise<voi
   const stores: StoreName[] = [
     'profile', 'habits', 'completions', 'tasks', 'reflections', 'weeklyReflections', 'monthlyReflections', 'milestones',
     'companionProfiles', 'companionMemories', 'companionInteractions', 'companionEvents', 'companionTutorials',
+    'progressionProfiles', 'rewardTransactions', 'progressionReceipts', 'levelHistory', 'userUnlocks', 'userQuests',
+    'worldLayouts', 'userAchievements', 'celebrationHistory',
   ]
   await transact(stores, 'readwrite', async (tx) => {
     for (const storeName of stores) {
@@ -230,7 +486,16 @@ export async function replaceLocalData(snapshot: LocalDataSnapshot): Promise<voi
                 : storeName === 'companionInteractions' ? snapshot.companionInteractions ?? []
                   : storeName === 'companionEvents' ? snapshot.companionEvents ?? []
                     : storeName === 'companionTutorials' ? snapshot.companionTutorials ?? []
-              : snapshot[storeName]
+                      : storeName === 'progressionProfiles' ? snapshot.progressionProfile ? [snapshot.progressionProfile] : [createDefaultProgressionProfile()]
+                        : storeName === 'rewardTransactions' ? snapshot.rewardTransactions ?? []
+                          : storeName === 'progressionReceipts' ? snapshot.progressionReceipts ?? []
+                            : storeName === 'levelHistory' ? snapshot.levelHistory ?? []
+                              : storeName === 'userUnlocks' ? snapshot.userUnlocks ?? []
+                                : storeName === 'userQuests' ? snapshot.userQuests ?? []
+                                  : storeName === 'worldLayouts' ? snapshot.worldLayout ? [snapshot.worldLayout] : [createDefaultWorldLayout()]
+                                    : storeName === 'userAchievements' ? snapshot.userAchievements ?? []
+                                      : storeName === 'celebrationHistory' ? snapshot.celebrationHistory ?? []
+                                        : snapshot[storeName]
       await Promise.all(records.map((record) => requestResult(store.put(record))))
     }
   })
@@ -257,7 +522,7 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
   const data = value
   if (
     !isObject(data) ||
-    ![1, 2, 3].includes(Number(data.version)) ||
+    ![1, 2, 3, 4].includes(Number(data.version)) ||
     !isTimestamp(data.exportedAt) ||
     !Array.isArray(data.habits) ||
     !Array.isArray(data.completions) ||
@@ -269,7 +534,7 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
       (data.monthlyReflections !== undefined && !Array.isArray(data.monthlyReflections)) ||
       (data.milestones !== undefined && !Array.isArray(data.milestones))
     )) ||
-    (data.version === 3 && (
+    (Number(data.version) >= 3 && (
       !(data.companionProfile === null || isObject(data.companionProfile)) ||
       !Array.isArray(data.companionMemories) ||
       !Array.isArray(data.companionInteractions) ||
@@ -282,6 +547,17 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
       (data.companionInteractions !== undefined && !Array.isArray(data.companionInteractions)) ||
       (data.companionEvents !== undefined && !Array.isArray(data.companionEvents)) ||
       (data.companionTutorials !== undefined && !Array.isArray(data.companionTutorials))
+    )) ||
+    (Number(data.version) === 4 && (
+      !isObject(data.progressionProfile) ||
+      !Array.isArray(data.rewardTransactions) ||
+      !Array.isArray(data.progressionReceipts) ||
+      !Array.isArray(data.levelHistory) ||
+      !Array.isArray(data.userUnlocks) ||
+      !Array.isArray(data.userQuests) ||
+      !isObject(data.worldLayout) ||
+      !Array.isArray(data.userAchievements) ||
+      !Array.isArray(data.celebrationHistory)
     )) ||
     !(data.profile === null || isObject(data.profile))
   ) return false
@@ -297,8 +573,16 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
   const companionInteractions = Array.isArray(data.companionInteractions) ? data.companionInteractions : []
   const companionEvents = Array.isArray(data.companionEvents) ? data.companionEvents : []
   const companionTutorials = Array.isArray(data.companionTutorials) ? data.companionTutorials : []
+  const rewardTransactions = Array.isArray(data.rewardTransactions) ? data.rewardTransactions : []
+  const progressionReceipts = Array.isArray(data.progressionReceipts) ? data.progressionReceipts : []
+  const levelHistory = Array.isArray(data.levelHistory) ? data.levelHistory : []
+  const userUnlocks = Array.isArray(data.userUnlocks) ? data.userUnlocks : []
+  const userQuests = Array.isArray(data.userQuests) ? data.userQuests : []
+  const userAchievements = Array.isArray(data.userAchievements) ? data.userAchievements : []
+  const celebrationHistory = Array.isArray(data.celebrationHistory) ? data.celebrationHistory : []
   if (![...habits, ...completions, ...tasks, ...reflections, ...weeklyReflections, ...monthlyReflections, ...milestones,
-    ...companionMemories, ...companionInteractions, ...companionEvents, ...companionTutorials].every(isObject)) return false
+    ...companionMemories, ...companionInteractions, ...companionEvents, ...companionTutorials, ...rewardTransactions,
+    ...progressionReceipts, ...levelHistory, ...userUnlocks, ...userQuests, ...userAchievements, ...celebrationHistory].every(isObject)) return false
 
   if (!habits.every((item) => {
     if (!isObject(item) || !isObject(item.schedule) || !isObject(item.reminder)) return false
@@ -388,7 +672,7 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
       !isString(companionProfile.name) || companionProfile.name.trim().length === 0 ||
       !/^#[\da-f]{6}$/i.test(String(appearance.bodyColor)) || !/^#[\da-f]{6}$/i.test(String(appearance.accentColor)) ||
       !['soft', 'bright', 'focused'].includes(String(appearance.eyeStyle)) ||
-      !['none', 'scarf', 'leaf-pin', 'glasses', 'halo', 'bow'].includes(String(appearance.accessory)) ||
+      !['none', 'scarf', 'leaf-pin', 'glasses', 'halo', 'bow', 'growth-bloom', 'star-pin'].includes(String(appearance.accessory)) ||
       !['none', 'garden', 'dusk', 'orbit'].includes(String(appearance.background)) ||
       !['cheerful', 'calm', 'funny', 'strict', 'wise', 'playful'].includes(String(companionProfile.personalityPreset)) ||
       !['none', 'occasional', 'frequent'].includes(String(personality.humor)) ||
@@ -399,9 +683,10 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
       !['minimal', 'balanced', 'frequent'].includes(String(interaction.frequency)) ||
       !['enabled', 'muted', 'contextualMessages', 'animationsEnabled', 'memoryEnabled', 'tutorialsEnabled'].every((key) => typeof interaction[key] === 'boolean') ||
       !['new', 'familiar', 'growing', 'experienced'].includes(String(companionProfile.evolution.stage)) ||
-      companionProfile.evolution.source !== 'future-progression' ||
+      !['future-progression', 'phase4-progression'].includes(String(companionProfile.evolution.source)) ||
       !isTimestamp(companionProfile.createdAt) || !isTimestamp(companionProfile.updatedAt)
     ) return false
+    if (Number(data.version) < 4 && ['growth-bloom', 'star-pin'].includes(String(appearance.accessory))) return false
   }
   if (!companionEvents.every((item) => isObject(item) && isString(item.id) && isString(item.eventType) &&
     isObject(item.context) && isTimestamp(item.createdAt) && (item.processedAt === undefined || isTimestamp(item.processedAt)) &&
@@ -416,11 +701,109 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
   if (!companionTutorials.every((item) => isObject(item) && isString(item.id) &&
     isString(item.tutorialId) && ['completed', 'dismissed'].includes(String(item.status)) &&
     isTimestamp(item.updatedAt))) return false
+  if (Number(data.version) === 4) {
+    const progressionProfile = data.progressionProfile
+    const worldLayout = data.worldLayout
+    if (!isObject(progressionProfile) || !isObject(worldLayout) || !Array.isArray(worldLayout.objects)) return false
+    if (
+      progressionProfile.id !== 'local' ||
+      typeof progressionProfile.questsEnabled !== 'boolean' ||
+      !isTimestamp(progressionProfile.createdAt) || !isTimestamp(progressionProfile.updatedAt) ||
+      worldLayout.id !== 'local' || !isString(worldLayout.backgroundId) || !isTimestamp(worldLayout.updatedAt)
+    ) return false
+    if (!rewardTransactions.every((item) =>
+      isObject(item) && isString(item.id) && isString(item.eventId) &&
+      ['habit', 'task', 'review', 'milestone', 'quest'].includes(String(item.sourceType)) &&
+      isString(item.sourceId) && item.rewardType === 'growth-points' &&
+      typeof item.amount === 'number' && Number.isSafeInteger(item.amount) && item.amount !== 0 &&
+      isString(item.reason) && isDateKey(item.activityDate) && isTimestamp(item.createdAt) &&
+      (item.reversalOf === undefined || isString(item.reversalOf)) &&
+      (item.amount > 0 ? item.reversalOf === undefined : isString(item.reversalOf)),
+    )) return false
+    if (!progressionReceipts.every((item) => isObject(item) && isString(item.id) &&
+      isString(item.eventId) && isTimestamp(item.processedAt))) return false
+    if (!levelHistory.every((item) => isObject(item) && isString(item.id) &&
+      isString(item.eventId) && Number.isInteger(item.level) && Number(item.level) >= 2 &&
+      isString(item.title) && isTimestamp(item.achievedAt))) return false
+    if (!userUnlocks.every((item) => isObject(item) && isString(item.id) &&
+      COLLECTIBLES.some((reward) => reward.id === item.rewardId) &&
+      isTimestamp(item.unlockedAt) && isString(item.sourceEventId) && typeof item.equipped === 'boolean')) return false
+    if (!userQuests.every((item) => isObject(item) && isString(item.id) &&
+      QUEST_DEFINITIONS.some((quest) => quest.id === item.questId) &&
+      (item.periodKey === 'once' || isDateKey(item.periodKey)) &&
+      Number.isInteger(item.progress) && Number(item.progress) >= 0 &&
+      Number.isInteger(item.target) && Number(item.target) > 0 && Number(item.progress) <= Number(item.target) &&
+      ['active', 'completed', 'dismissed', 'expired'].includes(String(item.status)) &&
+      isTimestamp(item.startedAt) && (item.expiresAt === undefined || isTimestamp(item.expiresAt)) &&
+      (item.completedAt === undefined || isTimestamp(item.completedAt)))) return false
+    if (!worldLayout.objects.every((item) => isObject(item) && isString(item.id) &&
+      COLLECTIBLES.some((reward) => reward.id === item.rewardId && reward.category === 'decoration') &&
+      typeof item.x === 'number' && Number.isFinite(item.x) && item.x >= 0 && item.x <= 100 &&
+      typeof item.y === 'number' && Number.isFinite(item.y) && item.y >= 0 && item.y <= 100 &&
+      typeof item.rotation === 'number' && Number.isFinite(item.rotation) && item.rotation >= -180 && item.rotation <= 180)) return false
+    const validBackground = WORLD_BACKGROUNDS.some((item) => item.id === worldLayout.backgroundId)
+    if (!validBackground) return false
+    if (!userAchievements.every((item) => isObject(item) && isString(item.id) &&
+      ACHIEVEMENTS.some((achievement) => achievement.id === item.achievementId) &&
+      isTimestamp(item.achievedAt) && isString(item.sourceEventId))) return false
+    if (!celebrationHistory.every((item) => isObject(item) && isString(item.id) &&
+      isString(item.eventId) && ['micro', 'medium', 'major'].includes(String(item.type)) &&
+      isString(item.title) && isString(item.description) && isTimestamp(item.createdAt) &&
+      (item.dismissedAt === undefined || isTimestamp(item.dismissedAt)))) return false
+  }
 
   if (!isUnique(habits) || !isUnique(completions) || !isUnique(tasks) || !isUnique(reflections) ||
     !isUnique(weeklyReflections) || !isUnique(monthlyReflections) || !isUnique(milestones) ||
     !isUnique(companionMemories) || !isUnique(companionInteractions) || !isUnique(companionEvents) ||
-    !isUnique(companionTutorials)) return false
+    !isUnique(companionTutorials) || !isUnique(rewardTransactions) || !isUnique(progressionReceipts) ||
+    !isUnique(levelHistory) || !isUnique(userUnlocks) || !isUnique(userQuests) ||
+    !isUnique(userAchievements) || !isUnique(celebrationHistory)) return false
+  if (Number(data.version) === 4) {
+    const rewardIds = userUnlocks.map((item) => (item as Record<string, unknown>).rewardId)
+    const receiptEventIds = progressionReceipts.map((item) => (item as Record<string, unknown>).eventId)
+    const eventIds = new Set(receiptEventIds)
+    const transactionIds = new Set(rewardTransactions.map((item) => (item as Record<string, unknown>).id))
+    const reversals = rewardTransactions
+      .map((item) => item as Record<string, unknown>)
+      .filter((item) => item.reversalOf !== undefined)
+    if (new Set(rewardIds).size !== rewardIds.length ||
+      eventIds.size !== receiptEventIds.length ||
+      new Set(levelHistory.map((item) => (item as Record<string, unknown>).level)).size !== levelHistory.length ||
+      new Set(reversals.map((item) => item.reversalOf)).size !== reversals.length ||
+      !rewardTransactions.every((item) => {
+        const transaction = item as Record<string, unknown>
+        return eventIds.has(transaction.eventId) &&
+          (transaction.reversalOf === undefined || (
+            transactionIds.has(transaction.reversalOf) &&
+            rewardTransactions.some((original) => {
+              const record = original as Record<string, unknown>
+              return record.id === transaction.reversalOf &&
+                typeof record.amount === 'number' && typeof transaction.amount === 'number' &&
+                record.amount === -transaction.amount &&
+                record.amount > 0 &&
+                record.sourceType === transaction.sourceType &&
+                record.sourceId === transaction.sourceId
+            })
+          ))
+      }) ||
+      !levelHistory.every((item) => eventIds.has((item as Record<string, unknown>).eventId)) ||
+      !userUnlocks.every((item) => eventIds.has((item as Record<string, unknown>).sourceEventId)) ||
+      !userAchievements.every((item) => eventIds.has((item as Record<string, unknown>).sourceEventId)) ||
+      !celebrationHistory.every((item) => eventIds.has((item as Record<string, unknown>).eventId))) return false
+    const world = data.worldLayout as Record<string, unknown>
+    const availableRewards = new Set(rewardIds)
+    const worldObjects = world.objects as Record<string, unknown>[]
+    const worldBackground = WORLD_BACKGROUNDS.find((item) => item.id === world.backgroundId)
+    const companion = data.companionProfile
+    if (isObject(companion) && isObject(companion.appearance)) {
+      const accessoryReward = companion.appearance.accessory === 'growth-bloom'
+        ? 'growth-bloom'
+        : companion.appearance.accessory === 'star-pin' ? 'star-pin' : undefined
+      if (accessoryReward && !availableRewards.has(accessoryReward)) return false
+    }
+    if (worldBackground?.rewardId && !availableRewards.has(worldBackground.rewardId)) return false
+    if (!worldObjects.every((item) => availableRewards.has(item.rewardId))) return false
+  }
   const eventIds = new Set(companionEvents.map((item) => (item as Record<string, unknown>).id))
   if (!companionInteractions.every((item) => eventIds.has((item as Record<string, unknown>).eventId))) return false
   const habitIds = new Set(habits.map((habit) => (habit as Record<string, unknown>).id))

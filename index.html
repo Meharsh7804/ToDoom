@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-theme="morning" data-theme-mode="auto">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="ToDoom — a warm, personal growth companion that helps you build habits, keep small promises and become someone you’re proud of."
+    />
+    <meta name="theme-color" content="#FFF9E9" id="theme-color-meta" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>ToDoom — Become someone you’re proud of</title>
+    <script>
+      /*
+       * Theme boot: apply the resolved time-of-day theme before first paint so
+       * there is no flash and no hydration mismatch. Mirrors src/theme/theme.ts.
+       */
+      ;(function () {
+        try {
+          var backgrounds = {
+            morning: '#FFF9E9',
+            afternoon: '#F7F8F5',
+            evening: '#F6F0FC',
+            night: '#191B2B',
+          }
+          var stored = localStorage.getItem('todoom.theme-mode')
+          var mode =
+            stored === 'morning' || stored === 'afternoon' || stored === 'evening' || stored === 'night'
+              ? stored
+              : 'auto'
+          var hour = new Date().getHours()
+          var auto =
+            hour >= 5 && hour < 12
+              ? 'morning'
+              : hour >= 12 && hour < 17
+                ? 'afternoon'
+                : hour >= 17 && hour < 20
+                  ? 'evening'
+                  : 'night'
+          var theme = mode === 'auto' ? auto : mode
+          var root = document.documentElement
+          root.dataset.theme = theme
+          root.dataset.themeMode = mode
+          var meta = document.getElementById('theme-color-meta')
+          if (meta) meta.setAttribute('content', backgrounds[theme])
+        } catch (error) {
+          /* localStorage unavailable — CSS defaults to Morning tokens */
+        }
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

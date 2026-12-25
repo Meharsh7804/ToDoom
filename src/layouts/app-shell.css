@@ -1,0 +1,124 @@
+/* ==========================================================================
+   ToDoom — Application shell (mobile-first responsive layout)
+   ========================================================================== */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--shell-max);
+  min-height: 100dvh;
+  margin-inline: auto;
+  background: var(--color-bg);
+  transition: background-color var(--duration-slow) var(--ease-out);
+}
+
+/* The desktop companion panel is only rendered at desktop widths. */
+.companion-panel {
+  display: none;
+}
+
+.app-shell__workspace {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app-shell__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-4) var(--space-4) calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-shell__main:focus,
+.app-shell__main:focus-visible {
+  outline: none;
+}
+
+.app-shell__page {
+  width: 100%;
+  container-type: inline-size;
+  container-name: page;
+  animation: page-enter 300ms var(--ease-out) both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Skip link */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-supporting);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-200%);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   Tablet — 768px to 1199px
+   -------------------------------------------------------------------------- */
+@media (min-width: 768px) {
+  .app-shell {
+    display: grid;
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .app-shell__main {
+    padding: var(--space-6) var(--space-6) var(--space-12);
+  }
+
+  .app-shell__page {
+    max-width: 1000px;
+    margin-inline: auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Desktop — 1200px and above
+   -------------------------------------------------------------------------- */
+@media (min-width: 1200px) {
+  .app-shell {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  }
+
+  .app-shell[data-panel='true'] {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--panel-width);
+  }
+
+  .app-shell__main {
+    padding: var(--space-8) var(--space-8) var(--space-12);
+  }
+
+  .app-shell__page {
+    max-width: var(--page-max);
+    margin-inline: auto;
+  }
+
+  .app-shell .companion-panel {
+    display: block;
+  }
+}

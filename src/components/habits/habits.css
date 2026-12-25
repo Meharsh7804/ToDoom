@@ -1,0 +1,213 @@
+/* ==========================================================================
+   ToDoom — Shared tone tiles · HabitCard · TaskCard
+   ========================================================================== */
+
+/* Tone tiles are reused by habit cards, reward medals, insight icons & empty states. */
+.tile-tone {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--duration-base) ease,
+    border-color var(--duration-base) ease,
+    color var(--duration-base) ease;
+}
+
+.tile-tone--primary {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-border);
+  color: var(--color-primary-foreground);
+}
+
+.tile-tone--accent {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-strong);
+}
+
+.tile-tone--success {
+  background: var(--color-success-soft);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+}
+
+.tile-tone--info {
+  background: var(--color-info-soft);
+  border-color: var(--color-info-border);
+  color: var(--color-info);
+}
+
+.tile-tone--locked {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-border);
+  color: var(--color-text-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   HabitCard
+   -------------------------------------------------------------------------- */
+.habit-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  height: 100%;
+  padding: 14px;
+}
+
+.habit-card__icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+
+.habit-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.habit-card__title {
+  font-family: var(--font-heading);
+  font-size: var(--text-body);
+  font-weight: var(--weight-bold);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+}
+
+.habit-card__desc {
+  font-size: var(--text-supporting);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.habit-card__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 6px;
+}
+
+.habit-card__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-micro);
+  color: var(--color-text-muted);
+}
+
+.habit-card__streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-warning-border);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: var(--text-nano);
+  font-weight: var(--weight-bold);
+  line-height: 1.4;
+}
+
+.habit-card__check {
+  margin-top: 2px;
+}
+
+.habit-card[data-completed='true'] {
+  background: var(--color-surface-sunken);
+}
+
+@media (hover: hover) {
+  .habit-card:hover {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-2px);
+  }
+}
+
+.habit-card:active {
+  transform: scale(0.995);
+}
+
+/* --------------------------------------------------------------------------
+   TaskCard
+   -------------------------------------------------------------------------- */
+.task-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  transition:
+    background-color var(--duration-base) ease,
+    border-color var(--duration-base) ease,
+    box-shadow var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.task-card__check {
+  margin-top: 1px;
+}
+
+.task-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.task-card__title {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  line-height: 1.45;
+  color: var(--color-text);
+  transition:
+    color var(--duration-base) ease,
+    text-decoration-color var(--duration-base) ease;
+}
+
+.task-card[data-completed='true'] {
+  background: var(--color-surface-sunken);
+}
+
+.task-card[data-completed='true'] .task-card__title {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-text-subtle);
+}
+
+.task-card__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.task-card__estimate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-micro);
+  color: var(--color-text-muted);
+}
+
+@media (hover: hover) {
+  .task-card:hover {
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-xs);
+    transform: translateY(-1px);
+  }
+}
+
+.task-card:active {
+  transform: scale(0.995);
+}

@@ -1,0 +1,298 @@
+/* ==========================================================================
+   ToDoom — Theme selector & quick switch
+   ========================================================================== */
+
+/* Preview swatches intentionally use the raw palette of *other* themes. */
+[data-swatch='morning'] {
+  --sw-bg: #fff9e9;
+  --sw-primary: #f6d77c;
+  --sw-accent: #ddae49;
+}
+
+[data-swatch='afternoon'] {
+  --sw-bg: #f7f8f5;
+  --sw-primary: #dcebd1;
+  --sw-accent: #85a96b;
+}
+
+[data-swatch='evening'] {
+  --sw-bg: #f6f0fc;
+  --sw-primary: #e4d5f4;
+  --sw-accent: #a98bcb;
+}
+
+[data-swatch='night'] {
+  --sw-bg: #191b2b;
+  --sw-primary: #51456f;
+  --sw-accent: #b7a3e3;
+}
+
+/* --------------------------------------------------------------------------
+   Quick switch (desktop sidebar)
+   -------------------------------------------------------------------------- */
+.theme-quick {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+  background: var(--color-surface-sunken);
+}
+
+.theme-quick__option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) ease,
+    color var(--duration-fast) ease,
+    box-shadow var(--duration-base) ease;
+}
+
+.theme-quick__option[data-active='true'] {
+  background: var(--color-surface);
+  color: var(--color-accent-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.theme-quick__option:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.theme-quick__icon {
+  display: inline-flex;
+}
+
+@media (hover: hover) {
+  .theme-quick__option:hover {
+    color: var(--color-text);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Full theme selector
+   -------------------------------------------------------------------------- */
+.theme-selector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-selector__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2);
+}
+
+.theme-option {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-base) var(--ease-out),
+    background-color var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.theme-option:has(.theme-option__input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.theme-option[data-checked='true'] {
+  border-color: var(--color-accent-strong);
+  box-shadow: 0 0 0 1px var(--color-accent-strong), var(--shadow-xs);
+}
+
+.theme-option:active {
+  transform: scale(0.99);
+}
+
+.theme-option--auto {
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px;
+}
+
+.theme-option--card {
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 10px 12px;
+}
+
+.theme-option__content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.theme-option__title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.theme-option__title {
+  font-family: var(--font-heading);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+}
+
+.theme-option__meta {
+  font-size: var(--text-caption);
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.theme-option__card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.theme-option__hours {
+  font-size: var(--text-micro);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.theme-option__desc {
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.theme-option__check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: transparent;
+  transition:
+    background-color var(--duration-base) ease,
+    border-color var(--duration-base) ease,
+    color var(--duration-base) ease,
+    transform var(--duration-base) var(--ease-spring);
+}
+
+.theme-option[data-checked='true'] .theme-option__check {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+  color: var(--color-accent-foreground);
+  transform: scale(1.04);
+}
+
+/* Swatches */
+.theme-swatch {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 46px;
+  border-radius: 10px;
+  border: 1px solid rgba(30, 30, 30, 0.1);
+  background: var(--sw-bg);
+  overflow: hidden;
+}
+
+.theme-swatch__primary {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: 46%;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--sw-primary);
+}
+
+.theme-swatch__accent {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--sw-accent);
+}
+
+.theme-swatch--auto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.theme-swatch__dot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--sw-bg);
+  border: 1px solid rgba(30, 30, 30, 0.12);
+}
+
+.theme-selector__status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.theme-selector__status-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.theme-selector__status-dot[data-manual='true'] {
+  background: var(--color-accent-strong);
+}
+
+@media (hover: hover) {
+  .theme-option:hover {
+    border-color: var(--color-border-strong);
+  }
+
+  .theme-option[data-checked='true']:hover {
+    border-color: var(--color-accent-strong);
+  }
+}

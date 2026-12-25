@@ -184,4 +184,17 @@ export const HABIT_LIBRARY: readonly HabitRecommendation[] = [
     preferredTime: 'Afternoon',
     reason: 'A brief creative session lowers the bar to getting started.',
   },
+  {
+    name: 'Write one intention for today',
+    category: 'Personal Development',
+    description: 'Choose one small action that reflects what matters to you.',
+    identityGoal: 'Live more intentionally',
+    trigger: 'After I sit down to plan my day',
+    minimumAction: 'Write one sentence',
+    targetAction: 'Choose one intention for today',
+    starterAction: 'Open my notes and write three words',
+    expectedDuration: 2,
+    preferredTime: 'Morning',
+    reason: 'A clear intention can help you focus without turning the day into a score.',
+  },
 ]

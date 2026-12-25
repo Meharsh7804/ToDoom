@@ -733,6 +733,11 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
       (item.periodKey === 'once' || isDateKey(item.periodKey)) &&
       Number.isInteger(item.progress) && Number(item.progress) >= 0 &&
       Number.isInteger(item.target) && Number(item.target) > 0 && Number(item.progress) <= Number(item.target) &&
+      (item.contributionIds === undefined || (
+        Array.isArray(item.contributionIds) &&
+        item.contributionIds.every(isString) &&
+        new Set(item.contributionIds).size === item.contributionIds.length
+      )) &&
       ['active', 'completed', 'dismissed', 'expired'].includes(String(item.status)) &&
       isTimestamp(item.startedAt) && (item.expiresAt === undefined || isTimestamp(item.expiresAt)) &&
       (item.completedAt === undefined || isTimestamp(item.completedAt)))) return false

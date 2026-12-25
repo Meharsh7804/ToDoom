@@ -105,6 +105,36 @@ test('optional quests only count after activation and award their defined comple
   assert.equal(activateProgressionQuest('two-small-promises', state.userQuests!, `${testDate}T15:00:00.000Z`), null)
 })
 
+test('undoing a qualifying activity reverses quest progress and its bonus points', () => {
+  const start = createDefaultProgressionSnapshot(`${testDate}T00:00:00.000Z`)
+  const quest = activateProgressionQuest('two-small-promises', [], `${testDate}T09:00:00.000Z`)
+  assert.ok(quest)
+  let state: ProgressionSnapshot = { ...start, userQuests: [quest] }
+  state = snapshotFrom(process(state, event('quest-habit-a', 'HABIT_COMPLETED', 'habit-a')))
+  state = snapshotFrom(process(state, event('quest-habit-b', 'HABIT_COMPLETED', 'habit-b')))
+  assert.equal(state.userQuests?.[0].status, 'completed')
+  assert.equal(getTotalGrowthPoints(state.rewardTransactions!), 25)
+
+  state = {
+    ...state,
+    progressionProfile: { ...state.progressionProfile!, questsEnabled: false },
+  }
+  state = snapshotFrom(process(state, event('undo-quest-habit-a', 'HABIT_UNDONE', 'habit-a')))
+  assert.equal(state.userQuests?.[0].status, 'active')
+  assert.equal(state.userQuests?.[0].progress, 1)
+  assert.equal(state.rewardTransactions?.filter((item) => item.sourceType === 'quest').reduce((sum, item) => sum + item.amount, 0), 0)
+  assert.equal(getTotalGrowthPoints(state.rewardTransactions!), 10)
+
+  state = {
+    ...state,
+    progressionProfile: { ...state.progressionProfile!, questsEnabled: true },
+  }
+  state = snapshotFrom(process(state, event('restore-quest-habit-a', 'HABIT_COMPLETED', 'habit-a')))
+  assert.equal(state.userQuests?.[0].status, 'completed')
+  assert.equal(getTotalGrowthPoints(state.rewardTransactions!), 25)
+  assert.equal(state.rewardTransactions?.filter((item) => item.sourceType === 'quest').reduce((sum, item) => sum + item.amount, 0), 5)
+})
+
 test('level unlocks and companion evolution follow earned points without replacing identity', () => {
   let state = createDefaultProgressionSnapshot(`${testDate}T00:00:00.000Z`)
   let companion = createDefaultCompanionProfile()

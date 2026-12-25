@@ -85,8 +85,8 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
       description:
         'Reduced-motion preferences are respected today. More display controls are planned for a later phase.',
       details: [
-        'Animations fade away when your system asks for reduced motion',
-        'Colour contrast is validated for all four themes, including Night',
+        'Animations respect your system’s reduced-motion preference',
+        'Interactive controls have visible keyboard focus indicators',
         'Coming later: larger text and a high-contrast option',
       ],
     },
@@ -103,8 +103,7 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
         'A dedicated help centre is not included in this local release.',
       details: [
         'Replay optional guides for habits, growth and reviews in Companion Studio',
-        'Answers to common questions about streaks and milestones',
-        'A direct way to send feedback or report a problem',
+        'A help centre and in-app feedback are not available in this release',
       ],
     },
   },
@@ -115,7 +114,7 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
     icon: Info,
     status: 'Ready',
     notice: {
-      badge: 'Version 0.2.0',
+      badge: 'Local-first',
       title: 'About ToDoom',
       description:
         'ToDoom is a warm, personal growth companion — build habits, keep small promises, and become someone you’re proud of.',

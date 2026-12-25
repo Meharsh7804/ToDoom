@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateSnapshot } from '../src/persistence/database.ts'
 import { createDefaultCompanionProfile } from '../src/domain/companion/types.ts'
-import { createDefaultProgressionSnapshot } from '../src/domain/progression/engine.ts'
+import { createDefaultProgressionSnapshot, createQuestInstance } from '../src/domain/progression/engine.ts'
 
 const validBackup = {
   version: 1,
@@ -146,6 +146,14 @@ test('backup validator accepts the additive Phase 4 progression stores and rejec
     celebrationHistory: [],
   }
   assert.equal(validateSnapshot(phaseFourBackup), true)
+  const legacyQuest = createQuestInstance('two-small-promises', timestamp, '2025-06-01')
+  assert.ok(legacyQuest)
+  const previouslyPersistedQuest = { ...legacyQuest }
+  delete previouslyPersistedQuest.contributionIds
+  assert.equal(validateSnapshot({
+    ...phaseFourBackup,
+    userQuests: [previouslyPersistedQuest],
+  }), true)
   assert.equal(validateSnapshot({ ...phaseFourBackup, rewardTransactions: [{
     id: 'invalid',
     eventId: 'unprocessed',

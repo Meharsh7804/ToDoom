@@ -39,7 +39,7 @@ function categoryForArea(area: string): HabitCategory | null {
   if (area.startsWith('Relationships')) return 'Relationships'
   if (area.startsWith('Financial')) return 'Finance'
   if (area.startsWith('Creativity')) return 'Creativity'
-  return null
+  return area === 'Personal Development' ? 'Personal Development' : null
 }
 
 export function OnboardingPage() {

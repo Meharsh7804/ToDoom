@@ -7,6 +7,7 @@ import { HabitFormDialog } from '../components/habits/HabitFormDialog'
 import { HABIT_LIBRARY, type HabitRecommendation } from '../data/habit-library'
 import { HABIT_CATEGORIES, type Habit, type HabitCategory } from '../domain/habits/types'
 import { addCalendarDays } from '../domain/habits/scheduling'
+import { getHabitCompletionAction } from '../domain/habits/progress'
 import { usePreviewData } from '../state/preview-data'
 import { CompanionMoment } from '../components/companion/CompanionMoment'
 import { TutorialCallout } from '../components/companion/TutorialCallout'
@@ -76,7 +77,7 @@ export function HabitsPage() {
   const complete = async (habit: Habit) => {
     try {
       const current = completions.find((item) => item.habitId === habit.id && item.scheduledDate === todayKey)
-      if (current?.status === 'completed' || current?.status === 'partial') {
+      if (getHabitCompletionAction(current?.status) === 'undo') {
         await toggleHabit(habit.id)
         return
       }
@@ -86,7 +87,7 @@ export function HabitsPage() {
       }
       const rawValue = window.prompt(
         `${habit.name}: enter progress (${habit.unit || (habit.trackingType === 'duration' ? 'minutes' : 'units')}). Target ${habit.targetValue ?? 1}.`,
-        String(habit.targetValue ?? 1),
+        String(current?.actualValue ?? habit.targetValue ?? 1),
       )
       if (rawValue === null) return
       const value = Number(rawValue)

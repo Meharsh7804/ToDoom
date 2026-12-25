@@ -1,19 +1,21 @@
+import { lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import { ThemeProvider } from './theme'
 import { PreviewDataProvider } from './state/PreviewDataProvider'
 import { AppShell } from './layouts/AppShell'
-import { HomePage } from './pages/HomePage'
-import { HabitsPage } from './pages/HabitsPage'
-import { GrowthPage } from './pages/GrowthPage'
-import { ReviewsPage } from './pages/ReviewsPage'
-import { CompanionStudioPage } from './pages/CompanionStudioPage'
-import { RewardsPage } from './pages/RewardsPage'
-import { WorldPage } from './pages/WorldPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { NotFoundPage } from './pages/NotFoundPage'
-import { CalendarPage } from './pages/CalendarPage'
-import { OnboardingPage } from './pages/OnboardingPage'
 import { usePreviewData } from './state/preview-data'
+
+const HomePage = lazy(() => import('./pages/HomePage').then(({ HomePage }) => ({ default: HomePage })))
+const HabitsPage = lazy(() => import('./pages/HabitsPage').then(({ HabitsPage }) => ({ default: HabitsPage })))
+const GrowthPage = lazy(() => import('./pages/GrowthPage').then(({ GrowthPage }) => ({ default: GrowthPage })))
+const ReviewsPage = lazy(() => import('./pages/ReviewsPage').then(({ ReviewsPage }) => ({ default: ReviewsPage })))
+const CompanionStudioPage = lazy(() => import('./pages/CompanionStudioPage').then(({ CompanionStudioPage }) => ({ default: CompanionStudioPage })))
+const RewardsPage = lazy(() => import('./pages/RewardsPage').then(({ RewardsPage }) => ({ default: RewardsPage })))
+const WorldPage = lazy(() => import('./pages/WorldPage').then(({ WorldPage }) => ({ default: WorldPage })))
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(({ ProfilePage }) => ({ default: ProfilePage })))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(({ NotFoundPage }) => ({ default: NotFoundPage })))
+const CalendarPage = lazy(() => import('./pages/CalendarPage').then(({ CalendarPage }) => ({ default: CalendarPage })))
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then(({ OnboardingPage }) => ({ default: OnboardingPage })))
 
 function HomeEntry() {
   const { ready, profile } = usePreviewData()

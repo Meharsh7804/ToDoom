@@ -15,6 +15,7 @@ import {
   setRewardEquipped as persistRewardEquipped,
 } from '../persistence/database'
 import { addCalendarDays, calculateStreak, isHabitScheduledOn, localDateKey } from '../domain/habits/scheduling'
+import { getHabitProgressTransition } from '../domain/habits/progress'
 import { calculateHabitAdherence, detectMilestones } from '../domain/analytics/analytics'
 import {
   createCompanionEvent,
@@ -266,6 +267,8 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       const lastSeen = window.localStorage.getItem(seenKey)
       window.localStorage.setItem(seenKey, now.toISOString())
       if (lastSeen && Number.isFinite(Date.parse(lastSeen)) && now.getTime() - Date.parse(lastSeen) >= 24 * 60 * 60 * 1000) {
+        // The event callback awaits IndexedDB writes before its provider state updates.
+        // oxlint-disable-next-line react/set-state-in-effect
         void emitCompanionEvent({
           eventType: 'USER_RETURNED',
           entityId: 'local',
@@ -718,9 +721,8 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       })
     }
     const habit = habits.find((item) => item.id === id)
-    const hadProgress = existing?.status === 'completed' || existing?.status === 'partial'
-    const hasProgress = status === 'completed' || status === 'partial'
-    if (hadProgress && existing?.status !== status) {
+    const progressTransition = getHabitProgressTransition(existing, next)
+    if (progressTransition === 'undo' || progressTransition === 'replace') {
       await emitCompanionEvent({
         eventType: 'HABIT_UNDONE',
         entityId: id,
@@ -728,7 +730,7 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
         context: { habitName: habit?.name, activityDate: next.scheduledDate },
       })
     }
-    if (hasProgress && existing?.status !== status && (status === 'completed' || (status === 'partial' && (actualValue ?? 0) > 0))) {
+    if (progressTransition === 'record' || progressTransition === 'replace') {
       const streak = habit ? calculateStreak(habit, updatedCompletions, todayKey, profile?.timezone) : 0
       await emitCompanionEvent({
         eventType: 'HABIT_COMPLETED',

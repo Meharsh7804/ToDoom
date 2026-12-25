@@ -85,7 +85,8 @@ use the previous seven complete days, and monthly reviews use completed calendar
 are deterministic descriptions of saved records, not claims about causation.
 
 The four Phase 0 themes, responsive mobile dock/tablet rail/desktop sidebar and existing UI
-primitives are retained. Companion responses are deterministic and based only on in-app events;
+primitives are retained. Route screens load as separate chunks to reduce the initial JavaScript
+payload. Companion responses are deterministic and based only on in-app events;
 the character is locally authored SVG/CSS artwork, and the system does not connect to an AI service.
 Memory is limited to selected routine context and real progress milestones; journal text is not
 collected or analyzed. Companion messages, memory collection, animations and guides can be managed
@@ -115,10 +116,11 @@ npm run build
 Tests cover daily/weekday/custom scheduling, future and paused dates, completed/partial/skipped
 states, streak continuity and breaks, timezone boundaries, period ranges, adherence, life-area and
 task summaries, insights, milestone IDs, progression deduplication, reversible rewards, task caps,
-quest activation/completion, level and companion evolution, locked world items, and valid/invalid
-version 1–4 backup shapes. Companion tests cover character/preset defaults, stable event IDs,
-personality response changes, frequency and mute controls, supported memory retrieval and journal
-privacy.
+quest activation/completion, level and companion evolution, locked world items, partial-progress
+editing behavior, automatic theme boundaries, manual overrides, semantic color contrast, and
+valid/invalid version 1–4 backup shapes. Companion tests cover character/preset defaults, stable
+event IDs, personality response changes, frequency and mute controls, supported memory retrieval
+and journal privacy.
 
 ## Known limitations
 

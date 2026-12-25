@@ -33,9 +33,3 @@
   border-radius: 50%;
   background: var(--color-accent-strong);
 }
-
-.feature-notice__note {
-  font-size: var(--text-caption);
-  line-height: 1.55;
-  color: var(--color-text-muted);
-}

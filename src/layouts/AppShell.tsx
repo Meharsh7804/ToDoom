@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { getCompanionPanel } from '../data/companion'
 import { FloatingDock } from '../components/navigation/FloatingDock'
@@ -75,7 +75,9 @@ export function AppShell() {
         <main id="main-content" className="app-shell__main" tabIndex={-1}>
           {error && <div className="data-alert app-shell__data-alert" role="alert"><span>{error}</span><button type="button" onClick={() => setError(null)}>Dismiss</button></div>}
           <div className="app-shell__page" key={location.pathname}>
-            <Outlet />
+            <Suspense fallback={<div className="page" role="status">Loading this page…</div>}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

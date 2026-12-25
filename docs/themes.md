@@ -170,7 +170,7 @@ Full tables, including status colours and shadows, are in `src/styles/themes.css
 | `--color-border-strong`   | `#D2BD90` | `#C7D1BE` | `#CDBADE` | `#4B4F6C` |
 | `--color-text`            | `#46371F` | `#253128` | `#392C4B` | `#F2EFFA` |
 | `--color-text-muted`      | `#6B593C` | `#566659` | `#625175` | `#B4B0CB` |
-| `--color-text-subtle`     | `#7C6948` | `#5F6E62` | `#736283` | `#9390AD` |
+| `--color-text-subtle`     | `#756240` | `#59685C` | `#736283` | `#9F9CB9` |
 | `--color-primary`         | `#F6D77C` | `#DCEBD1` | `#E4D5F4` | `#51456F` |
 | `--color-primary-foreground` | `#46371F` | `#253128` | `#392C4B` | `#F7F4FD` |
 | `--color-accent`          | `#DDAE49` | `#85A96B` | `#A98BCB` | `#B7A3E3` |
@@ -257,13 +257,11 @@ the next render.
 
 ## 4. Contrast validation
 
-Every theme was validated against WCAG 2.x contrast thresholds using the computed token values:
+Every theme is checked against WCAG 2.x contrast thresholds by `tests/theme.test.ts`:
 
-- **116 colour pairings** checked across Morning, Afternoon, Evening and Night — **116 passed, 0
-  failed**.
-- Minimums enforced: **4.5:1** for normal-size text and text on soft/status backgrounds,
-  **3:1** for focus rings, large text and non-text indicators, and **7:1** for primary text in
-  Night.
+- **176 semantic colour pairings** are checked across Morning, Afternoon, Evening and Night.
+- Minimums enforced by the regression test: **4.5:1** for normal text and status pairs,
+  **3:1** for focus rings, and **7:1** for primary text on Night backgrounds and surfaces.
 - Examples from the validation run:
   - Night text on background `#F2EFFA` / `#191B2B`: **15.01:1**; on surface `#F2EFFA` / `#25273A`:
     **12.94:1**; muted text on surface `#B4B0CB` / `#25273A`: **7.00:1**.

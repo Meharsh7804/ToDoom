@@ -90,6 +90,7 @@ export interface UserQuest {
   periodKey: string
   progress: number
   target: number
+  contributionIds?: string[]
   status: 'active' | 'completed' | 'dismissed' | 'expired'
   startedAt: string
   expiresAt?: string

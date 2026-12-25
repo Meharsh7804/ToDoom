@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react'
 import { ResponsiveDialog } from './ResponsiveDialog'
 import { Badge } from './Badge'
 import { Button } from './Button'
@@ -12,18 +11,14 @@ interface FeatureNoticeProps {
   badge?: string
 }
 
-/**
- * Honest placeholder dialog for controls that are intentionally UI-only in Phase 0.
- * Tells the user exactly what the control will do in a later phase instead of
- * pretending to save data.
- */
+/** A short explanatory dialog for settings that need additional context. */
 export function FeatureNotice({
   open,
   onClose,
   title,
   description,
   details,
-  badge = 'Coming in Phase 1',
+  badge = 'Current availability',
 }: FeatureNoticeProps) {
   return (
     <ResponsiveDialog
@@ -39,7 +34,7 @@ export function FeatureNotice({
       }
     >
       <div className="feature-notice">
-        <Badge tone="accent" icon={<Sparkles size={12} />}>
+        <Badge tone="neutral">
           {badge}
         </Badge>
         {details && details.length > 0 && (
@@ -49,9 +44,6 @@ export function FeatureNotice({
             ))}
           </ul>
         )}
-        <p className="feature-notice__note">
-          Phase 0 is ToDoom’s visual foundation. Nothing you tap here is saved or sent anywhere yet.
-        </p>
       </div>
     </ResponsiveDialog>
   )

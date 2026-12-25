@@ -141,6 +141,7 @@ export function createQuestInstance(
     periodKey,
     progress: 0,
     target: definition.target,
+    contributionIds: [],
     status: 'active',
     startedAt: now,
     expiresAt,
@@ -331,6 +332,47 @@ function isQuestEvent(objectiveType: UserQuest['questId'], eventType: Progressio
   return false
 }
 
+function questContributionId(event: ProgressionEvent): string | undefined {
+  if (!event.entityId) return undefined
+  const activityDate = event.context.activityDate ?? dateKeyFromTimestamp(event.createdAt)
+  if (event.eventType === 'HABIT_COMPLETED' || event.eventType === 'HABIT_UNDONE') {
+    return `habit:${event.entityId}:${activityDate}`
+  }
+  if (event.eventType === 'TASK_COMPLETED' || event.eventType === 'TASK_UNDONE') {
+    return `task:${event.entityId}`
+  }
+  return undefined
+}
+
+function reverseQuestReward(
+  event: ProgressionEvent,
+  quest: UserQuest,
+  transactions: RewardTransaction[],
+  activityDate: string,
+  now: string,
+): void {
+  const reversedIds = new Set(transactions.filter((transaction) => transaction.reversalOf).map((transaction) => transaction.reversalOf))
+  const original = [...transactions].reverse().find((transaction) =>
+    transaction.sourceType === 'quest' &&
+    transaction.sourceId === quest.id &&
+    transaction.amount > 0 &&
+    !reversedIds.has(transaction.id),
+  )
+  if (!original) return
+  transactions.push({
+    id: `reversal:${original.id}`,
+    eventId: event.id,
+    sourceType: 'quest',
+    sourceId: quest.id,
+    rewardType: 'growth-points',
+    amount: -original.amount,
+    reason: 'Reversed an undone quest activity',
+    activityDate,
+    createdAt: now,
+    reversalOf: original.id,
+  })
+}
+
 function updateQuests(
   event: ProgressionEvent,
   quests: UserQuest[],
@@ -338,14 +380,17 @@ function updateQuests(
   now: string,
   enabled: boolean,
 ): { quests: UserQuest[]; transactions: RewardTransaction[] } {
-  if (!enabled) return { quests, transactions }
   let nextTransactions = [...transactions]
   const activityDate = event.context.activityDate ?? dateKeyFromTimestamp(event.createdAt)
+  const isUndo = event.eventType === 'HABIT_UNDONE' || event.eventType === 'TASK_UNDONE'
+  if (!enabled && !isUndo) return { quests, transactions }
   const updated = quests.map((quest) => {
     const definition = QUEST_DEFINITIONS.find((item) => item.id === quest.questId)
-    if (!definition || quest.status !== 'active') return quest
-    if (definition.period === 'daily' && activityDate > quest.periodKey) return { ...quest, status: 'expired' as const }
-    if (definition.period === 'weekly' &&
+    if (!definition || !['active', 'completed'].includes(quest.status)) return quest
+    if (!isUndo && quest.status === 'active' && definition.period === 'daily' && activityDate > quest.periodKey) {
+      return { ...quest, status: 'expired' as const }
+    }
+    if (!isUndo && quest.status === 'active' && definition.period === 'weekly' &&
       activityDate > quest.periodKey &&
       createQuestInstance(definition.id, event.createdAt, activityDate)?.periodKey !== quest.periodKey) {
       return { ...quest, status: 'expired' as const }
@@ -354,12 +399,46 @@ function updateQuests(
     if (definition.period === 'daily' && quest.periodKey !== activityDate) return quest
     if (definition.period === 'weekly' && createQuestInstance(definition.id, event.createdAt, activityDate)?.periodKey !== quest.periodKey) return quest
 
-    const isUndo = event.eventType === 'HABIT_UNDONE' || event.eventType === 'TASK_UNDONE'
-    const progress = Math.max(0, Math.min(quest.target, quest.progress + (isUndo ? -1 : 1)))
-    if (progress < quest.target) return { ...quest, progress }
+    const contributionId = questContributionId(event)
+    if (!contributionId) return quest
+    const contributionIds = quest.contributionIds ?? []
+    if (isUndo) {
+      if (!contributionIds.includes(contributionId)) return quest
+      const nextContributionIds = contributionIds.filter((id) => id !== contributionId)
+      const progress = Math.max(0, Math.min(quest.target, quest.progress - 1))
+      const completed = progress >= quest.target
+      if (quest.status === 'completed' && !completed) {
+        reverseQuestReward(event, quest, nextTransactions, activityDate, now)
+      }
+      const periodKey = createQuestInstance(definition.id, now, dateKeyFromTimestamp(now))?.periodKey
+      const expired = periodKey !== quest.periodKey
+      const status: UserQuest['status'] = completed ? 'completed' : expired ? 'expired' : 'active'
+      return {
+        ...quest,
+        progress,
+        contributionIds: nextContributionIds,
+        status,
+        completedAt: completed ? quest.completedAt : undefined,
+      }
+    }
 
-    const completedQuest = { ...quest, progress, status: 'completed' as const, completedAt: now }
-    const transactionId = `activity:quest:${quest.id}`
+    if (quest.status !== 'active' || event.createdAt < quest.startedAt || contributionIds.includes(contributionId)) {
+      return quest
+    }
+    const nextContributionIds = [...contributionIds, contributionId]
+    const progress = Math.min(quest.target, quest.progress + 1)
+    if (progress < quest.target) {
+      return { ...quest, progress, contributionIds: nextContributionIds }
+    }
+
+    const completedQuest = {
+      ...quest,
+      progress,
+      contributionIds: nextContributionIds,
+      status: 'completed' as const,
+      completedAt: now,
+    }
+    const transactionId = `activity:quest:${quest.id}:${event.id}`
     if (!nextTransactions.some((transaction) => transaction.id === transactionId)) {
       nextTransactions.push({
         id: transactionId,

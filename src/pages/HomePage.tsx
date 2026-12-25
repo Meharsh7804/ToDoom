@@ -13,6 +13,7 @@ import { TaskFormDialog } from '../components/habits/TaskFormDialog'
 import { usePreviewData } from '../state/preview-data'
 import { useNow } from '../hooks/useNow'
 import { isHabitScheduledOn } from '../domain/habits/scheduling'
+import { getHabitCompletionAction } from '../domain/habits/progress'
 import type { DailyReflection, Habit, Task } from '../domain/habits/types'
 import type { ReflectionDraft } from '../state/preview-data'
 
@@ -128,12 +129,15 @@ export function HomePage() {
     if (!habit) return
     const record = completions.find((item) => item.habitId === id && item.scheduledDate === todayKey)
     try {
-      if (record?.status === 'completed') {
+      if (getHabitCompletionAction(record?.status) === 'undo') {
         await toggleHabit(id)
       } else if (habit.trackingType === 'binary') {
         await recordHabit(id, 'completed')
       } else {
-        const raw = window.prompt(`Enter progress in ${habit.unit || 'units'} (target ${habit.targetValue ?? 1}).`, String(habit.targetValue ?? 1))
+        const raw = window.prompt(
+          `Enter progress in ${habit.unit || 'units'} (target ${habit.targetValue ?? 1}).`,
+          String(record?.actualValue ?? habit.targetValue ?? 1),
+        )
         if (raw === null) return
         const value = Number(raw)
         if (!Number.isFinite(value) || value < 0) throw new Error('Progress must be a non-negative number.')

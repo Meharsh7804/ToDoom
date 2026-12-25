@@ -1,39 +1,252 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { INITIAL_HABITS, INITIAL_TASKS, type FocusTask, type Habit } from '../data/mock'
-import { PreviewDataContext, type PreviewDataValue } from './preview-data'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  deleteRecord,
+  loadLocalData,
+  saveRecord,
+  saveRecords,
+} from '../persistence/database'
+import { isHabitScheduledOn, localDateKey } from '../domain/habits/scheduling'
+import type { DailyReflection, Habit, HabitCompletion, Task, UserProfile } from '../domain/habits/types'
+import type { PreviewDataValue, ReflectionDraft } from './preview-data'
+import { PreviewDataContext } from './preview-data'
 
-/**
- * Session-only state for Phase 0 demo interactions (ticking habits and micro-tasks).
- * Intentionally not persisted — this is UI state for the preview, not a backend.
- */
+const nowIso = () => new Date().toISOString()
+
 export function PreviewDataProvider({ children }: { children: ReactNode }) {
-  const [habits, setHabits] = useState<Habit[]>(INITIAL_HABITS)
-  const [tasks, setTasks] = useState<FocusTask[]>(INITIAL_TASKS)
+  const [habits, setHabits] = useState<Habit[]>([])
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [completions, setCompletions] = useState<HabitCompletion[]>([])
+  const [reflections, setReflections] = useState<DailyReflection[]>([])
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [ready, setReady] = useState(false)
+  const [error, setErrorState] = useState<string | null>(null)
+  const [clock, setClock] = useState(() => new Date())
 
-  const toggleHabit = useCallback((id: string) => {
-    setHabits((previous) =>
-      previous.map((habit) => (habit.id === id ? { ...habit, completed: !habit.completed } : habit)),
-    )
+  useEffect(() => {
+    const updateClock = () => setClock(new Date())
+    const interval = window.setInterval(updateClock, 60_000)
+    window.addEventListener('focus', updateClock)
+    return () => {
+      window.clearInterval(interval)
+      window.removeEventListener('focus', updateClock)
+    }
   }, [])
 
-  const toggleTask = useCallback((id: string) => {
-    setTasks((previous) =>
-      previous.map((task) => (task.id === id ? { ...task, completed: !task.completed } : task)),
-    )
+  const refresh = useCallback(async () => {
+    const data = await loadLocalData()
+    setHabits(data.habits)
+    setTasks(data.tasks)
+    setCompletions(data.completions)
+    setReflections(data.reflections)
+    setProfile(data.profile)
   }, [])
 
+  useEffect(() => {
+    let active = true
+    loadLocalData()
+      .then((data) => {
+        if (!active) return
+        setHabits(data.habits)
+        setTasks(data.tasks)
+        setCompletions(data.completions)
+        setReflections(data.reflections)
+        setProfile(data.profile)
+      })
+      .catch((cause: unknown) => {
+        if (active) setErrorState(cause instanceof Error ? cause.message : 'Could not load your local data.')
+      })
+      .finally(() => {
+        if (active) setReady(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const todayKey = localDateKey(clock, profile?.timezone)
+  const saveProfile = useCallback<PreviewDataValue['saveProfile']>(async (values) => {
+    const current = await loadLocalData()
+    const timestamp = nowIso()
+    const next: UserProfile = {
+      ...values,
+      id: 'local',
+      createdAt: current.profile?.createdAt ?? timestamp,
+      updatedAt: timestamp,
+    }
+    await saveRecord('profile', next)
+    setProfile(next)
+    setErrorState(null)
+  }, [])
+
+  const saveReflection = useCallback<PreviewDataValue['saveReflection']>(async (draft: ReflectionDraft, date) => {
+    const existing = reflections.find((item) => item.date === date)
+    const next: DailyReflection = {
+      ...draft,
+      id: existing?.id ?? date,
+      date,
+      createdAt: existing?.createdAt ?? nowIso(),
+    }
+    await saveRecord('reflections', next)
+    setReflections((previous) => existing ? previous.map((item) => item.id === existing.id ? next : item) : [...previous, next])
+    setErrorState(null)
+  }, [reflections])
+
+  const saveHabit = useCallback<PreviewDataValue['saveHabit']>(async (draft, id) => {
+    const existing = habits.find((habit) => habit.id === id)
+    const timestamp = nowIso()
+    const next: Habit = {
+      ...draft,
+      id: existing?.id ?? crypto.randomUUID(),
+      createdAt: existing?.createdAt ?? timestamp,
+      updatedAt: timestamp,
+      order: existing?.order ?? habits.length,
+    }
+    await saveRecord('habits', next)
+    setHabits((previous) => existing ? previous.map((habit) => habit.id === next.id ? next : habit) : [...previous, next])
+    setErrorState(null)
+    return next.id
+  }, [habits])
+
+  const archiveHabit = useCallback<PreviewDataValue['archiveHabit']>(async (id) => {
+    const habit = habits.find((item) => item.id === id)
+    if (!habit) return
+    const archived = { ...habit, status: 'archived' as const, archivedOn: todayKey, updatedAt: nowIso() }
+    await saveRecord('habits', archived)
+    setHabits((previous) => previous.map((item) => item.id === id ? archived : item))
+    setErrorState(null)
+  }, [habits, todayKey])
+
+  const recordHabit = useCallback<PreviewDataValue['recordHabit']>(async (id, status, actualValue, notes = '') => {
+    const existing = completions.find((item) => item.habitId === id && item.scheduledDate === todayKey)
+    const next: HabitCompletion = {
+      id: existing?.id ?? `${id}:${todayKey}`,
+      habitId: id,
+      scheduledDate: todayKey,
+      status,
+      actualValue,
+      unit: habits.find((habit) => habit.id === id)?.unit,
+      notes,
+      completedAt: nowIso(),
+    }
+    await saveRecord('completions', next)
+    setCompletions((previous) =>
+      existing
+        ? previous.map((item) => item.id === existing.id ? next : item)
+        : [...previous, next],
+    )
+    setErrorState(null)
+  }, [completions, habits, todayKey])
+
+  const undoHabit = useCallback<PreviewDataValue['undoHabit']>(async (id) => {
+    const record = completions.find((item) => item.habitId === id && item.scheduledDate === todayKey)
+    if (!record) return
+    await deleteRecord('completions', record.id)
+    setCompletions((previous) => previous.filter((item) => item.id !== record.id))
+    setErrorState(null)
+  }, [completions, todayKey])
+
+  const toggleHabit = useCallback<PreviewDataValue['toggleHabit']>(async (id) => {
+    const record = completions.find((item) => item.habitId === id && item.scheduledDate === todayKey)
+    if (record?.status === 'completed' || record?.status === 'partial') await undoHabit(id)
+    else await recordHabit(id, 'completed')
+  }, [completions, recordHabit, todayKey, undoHabit])
+
+  const reorderHabit = useCallback<PreviewDataValue['reorderHabit']>(async (id, direction) => {
+    const index = habits.findIndex((habit) => habit.id === id)
+    const nextIndex = index + direction
+    if (index < 0 || nextIndex < 0 || nextIndex >= habits.length) return
+    const reordered = [...habits]
+    ;[reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]]
+    const updated = reordered.map((habit, order) => ({ ...habit, order, updatedAt: nowIso() }))
+    await saveRecords('habits', updated)
+    setHabits(updated)
+    setErrorState(null)
+  }, [habits])
+
+  const saveTask = useCallback<PreviewDataValue['saveTask']>(async (draft, id) => {
+    const existing = tasks.find((task) => task.id === id)
+    const timestamp = nowIso()
+    const next: Task = {
+      ...draft,
+      id: existing?.id ?? crypto.randomUUID(),
+      createdAt: existing?.createdAt ?? timestamp,
+      updatedAt: timestamp,
+      completedAt: draft.status === 'completed' ? existing?.completedAt ?? timestamp : undefined,
+      order: existing?.order ?? tasks.length,
+    }
+    await saveRecord('tasks', next)
+    setTasks((previous) => existing ? previous.map((task) => task.id === next.id ? next : task) : [...previous, next])
+    setErrorState(null)
+    return next.id
+  }, [tasks])
+
+  const toggleTask = useCallback<PreviewDataValue['toggleTask']>(async (id) => {
+    const task = tasks.find((item) => item.id === id)
+    if (!task) return
+    const completed = task.status !== 'completed'
+    const updated = { ...task, status: completed ? 'completed' as const : 'active' as const, completedAt: completed ? nowIso() : undefined, updatedAt: nowIso() }
+    await saveRecord('tasks', updated)
+    setTasks((previous) => previous.map((item) => item.id === id ? updated : item))
+    setErrorState(null)
+  }, [tasks])
+
+  const deleteTask = useCallback<PreviewDataValue['deleteTask']>(async (id) => {
+    await deleteRecord('tasks', id)
+    setTasks((previous) => previous.filter((task) => task.id !== id))
+    setErrorState(null)
+  }, [])
+
+  const reorderTask = useCallback<PreviewDataValue['reorderTask']>(async (id, direction) => {
+    const index = tasks.findIndex((task) => task.id === id)
+    const nextIndex = index + direction
+    if (index < 0 || nextIndex < 0 || nextIndex >= tasks.length) return
+    const reordered = [...tasks]
+    ;[reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]]
+    const updated = reordered.map((task, order) => ({ ...task, order, updatedAt: nowIso() }))
+    await saveRecords('tasks', updated)
+    setTasks(updated)
+    setErrorState(null)
+  }, [tasks])
+
+  const scheduledHabits = habits.filter((habit) => isHabitScheduledOn(habit, todayKey, profile?.timezone))
+  const todaysTasks = tasks.filter((task) => task.dueDate === todayKey)
   const value = useMemo<PreviewDataValue>(
     () => ({
+      ready,
+      error,
       habits,
       tasks,
-      completedHabits: habits.filter((habit) => habit.completed).length,
-      totalHabits: habits.length,
-      completedTasks: tasks.filter((task) => task.completed).length,
-      totalTasks: tasks.length,
+      todayTasks: todaysTasks,
+      completions,
+      reflections,
+      profile,
+      todayKey,
+      completedHabits: scheduledHabits.filter((habit) =>
+        completions.some((item) => item.habitId === habit.id && item.scheduledDate === todayKey && item.status === 'completed'),
+      ).length,
+      totalHabits: scheduledHabits.length,
+      completedTasks: todaysTasks.filter((task) => task.status === 'completed').length,
+      totalTasks: todaysTasks.length,
       toggleHabit,
+      recordHabit,
+      undoHabit,
+      saveHabit,
+      archiveHabit,
+      reorderHabit,
+      saveTask,
       toggleTask,
+      deleteTask,
+      reorderTask,
+      saveProfile,
+      saveReflection,
+      refresh,
+      setError: setErrorState,
     }),
-    [habits, tasks, toggleHabit, toggleTask],
+    [
+      ready, error, habits, tasks, todaysTasks, completions, reflections, profile, todayKey, scheduledHabits,
+      toggleHabit, recordHabit, undoHabit, saveHabit, archiveHabit, reorderHabit,
+      saveTask, toggleTask, deleteTask, reorderTask, saveProfile, saveReflection, refresh,
+    ],
   )
 
   return <PreviewDataContext.Provider value={value}>{children}</PreviewDataContext.Provider>

@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import { ThemeProvider } from './theme'
 import { PreviewDataProvider } from './state/PreviewDataProvider'
 import { AppShell } from './layouts/AppShell'
@@ -8,6 +8,24 @@ import { GrowthPage } from './pages/GrowthPage'
 import { RewardsPage } from './pages/RewardsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { CalendarPage } from './pages/CalendarPage'
+import { OnboardingPage } from './pages/OnboardingPage'
+import { usePreviewData } from './state/preview-data'
+
+function HomeEntry() {
+  const { ready, profile } = usePreviewData()
+  if (!ready) return null
+  if (!profile?.onboardingCompletedAt) return <Navigate to="/onboarding" replace />
+  return <HomePage />
+}
+
+function OnboardingEntry() {
+  const { ready, profile } = usePreviewData()
+  const [searchParams] = useSearchParams()
+  if (!ready) return null
+  if (profile?.onboardingCompletedAt && searchParams.get('edit') !== '1') return <Navigate to="/home" replace />
+  return <OnboardingPage />
+}
 
 export default function App() {
   return (
@@ -17,8 +35,10 @@ export default function App() {
           <Routes>
             <Route element={<AppShell />}>
               <Route index element={<Navigate to="/home" replace />} />
-              <Route path="/home" element={<HomePage />} />
+              <Route path="/home" element={<HomeEntry />} />
               <Route path="/habits" element={<HabitsPage />} />
+              <Route path="/calendar" element={<CalendarPage />} />
+              <Route path="/onboarding" element={<OnboardingEntry />} />
               <Route path="/growth" element={<GrowthPage />} />
               <Route path="/rewards" element={<RewardsPage />} />
               <Route path="/profile" element={<ProfilePage />} />

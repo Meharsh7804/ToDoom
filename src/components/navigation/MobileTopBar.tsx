@@ -4,7 +4,7 @@ import { ThemeGlyph } from '../theme/ThemeSelector'
 import { IconButton } from '../ui/IconButton'
 import { Avatar } from '../ui/Avatar'
 import { Logo } from '../brand/Logo'
-import { USER } from '../../data/mock'
+import { usePreviewData } from '../../state/preview-data'
 
 interface MobileTopBarProps {
   onOpenTheme: () => void
@@ -12,6 +12,8 @@ interface MobileTopBarProps {
 
 export function MobileTopBar({ onOpenTheme }: MobileTopBarProps) {
   const { resolved } = useTheme()
+  const { profile } = usePreviewData()
+  const displayName = profile?.displayName || 'Your profile'
 
   return (
     <header className="mobile-topbar">
@@ -24,8 +26,8 @@ export function MobileTopBar({ onOpenTheme }: MobileTopBarProps) {
           size="md"
           onClick={onOpenTheme}
         />
-        <Link to="/profile" className="mobile-topbar__avatar" aria-label={`Open ${USER.name}’s profile`}>
-          <Avatar name={USER.name} size="sm" />
+        <Link to="/profile" className="mobile-topbar__avatar" aria-label={`Open ${displayName} profile`}>
+          <Avatar name={profile?.displayName || 'ToDoom'} initials={profile?.avatarInitials} size="sm" />
         </Link>
       </div>
     </header>

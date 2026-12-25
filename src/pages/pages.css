@@ -1009,3 +1009,667 @@
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
+
+/* --------------------------------------------------------------------------
+   Phase 1 forms, local data feedback and habit library
+   -------------------------------------------------------------------------- */
+.home-quick-actions,
+.profile-data-actions,
+.onboarding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.home-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.home-empty p {
+  color: var(--color-text-muted);
+  font-size: var(--text-supporting);
+}
+
+.daily-reflection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.daily-reflection > p {
+  color: var(--color-text-muted);
+  font-size: var(--text-supporting);
+}
+
+.data-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 11px 14px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-input);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  font-size: var(--text-supporting);
+}
+
+.data-alert button {
+  flex: none;
+  min-height: 36px;
+  padding-inline: 8px;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.data-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.data-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--text-supporting);
+  font-weight: var(--weight-semibold);
+}
+
+.data-field small,
+.data-field > small {
+  font-size: var(--text-micro);
+  font-weight: var(--weight-regular);
+  color: var(--color-text-muted);
+}
+
+.data-field input:not([type='checkbox']):not([type='range']),
+.data-field select,
+.data-field textarea,
+.data-form__row > input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-input);
+  background: var(--color-input);
+  color: var(--color-text);
+  font-size: var(--text-supporting);
+  font-weight: var(--weight-regular);
+  line-height: 1.4;
+}
+
+.data-field textarea {
+  min-height: 74px;
+  resize: vertical;
+}
+
+.data-field :focus-visible,
+.data-form__row > input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.data-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.data-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+}
+
+.data-fieldset legend {
+  padding-inline: 5px;
+  font-size: var(--text-supporting);
+  font-weight: var(--weight-bold);
+}
+
+.data-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  font-size: var(--text-supporting);
+}
+
+.data-checkbox input,
+.onboarding-choice input,
+.recommendation-pick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent-strong);
+}
+
+.form-hint,
+.form-error {
+  font-size: var(--text-supporting);
+  line-height: 1.55;
+  color: var(--color-text-muted);
+}
+
+.form-error {
+  color: var(--color-warning);
+}
+
+.habit-form__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+  background: var(--color-surface-sunken);
+}
+
+.habit-form__details summary {
+  min-height: 26px;
+  cursor: pointer;
+  font-size: var(--text-supporting);
+  font-weight: var(--weight-bold);
+}
+
+.weekday-picker,
+.commitment-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.weekday-picker__day,
+.commitment-picker button {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-supporting);
+  font-weight: var(--weight-semibold);
+}
+
+.weekday-picker__day[aria-pressed='true'],
+.commitment-picker button[aria-pressed='true'] {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.habit-card__actions,
+.task-card__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.habit-card__action-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: var(--color-text-muted);
+}
+
+.habit-card__action-button:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.habit-card__action {
+  margin-top: 3px;
+  font-size: var(--text-micro);
+  line-height: 1.45;
+  color: var(--color-text-subtle);
+}
+
+.habit-card__starter,
+.habit-card__progress {
+  color: var(--color-accent-strong);
+  font-size: var(--text-micro);
+  line-height: 1.45;
+}
+
+.app-shell__data-alert {
+  margin: var(--space-3) var(--space-4) 0;
+}
+
+.habit-card[data-status='paused'] {
+  border-style: dashed;
+}
+
+.habits-toolbar {
+  gap: var(--space-3);
+}
+
+.habit-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.habit-search input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-supporting);
+}
+
+.habits-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: var(--space-3);
+}
+
+.library-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 15px;
+}
+
+.library-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.library-card__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.library-card__heading h3 {
+  font-size: var(--text-body);
+}
+
+.library-card__body > p,
+.library-card dl {
+  color: var(--color-text-muted);
+  font-size: var(--text-micro);
+  line-height: 1.5;
+}
+
+.library-card dl {
+  display: grid;
+  gap: 6px;
+}
+
+.library-card dl div {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 6px;
+}
+
+.library-card dt {
+  font-weight: var(--weight-bold);
+  color: var(--color-text-subtle);
+}
+
+.library-card dd {
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------------------
+   First-run setup
+   -------------------------------------------------------------------------- */
+.onboarding-page {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+
+.onboarding-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.onboarding-brand__icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  background: var(--color-primary-soft);
+  border: 1px solid var(--color-primary-border);
+  color: var(--color-primary-foreground);
+}
+
+.onboarding-progress {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.onboarding-progress span {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-progress-track);
+}
+
+.onboarding-progress span[data-current='true'],
+.onboarding-progress span[data-complete='true'] {
+  background: var(--color-accent-strong);
+}
+
+.onboarding-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.onboarding-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.onboarding-welcome h2 {
+  max-width: 15ch;
+  font-size: var(--text-hero);
+}
+
+.onboarding-welcome p:not(.eyebrow) {
+  max-width: 54ch;
+  color: var(--color-text-muted);
+  line-height: 1.65;
+}
+
+.onboarding-choice-grid,
+.recommendation-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.onboarding-choice,
+.recommendation-pick {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.onboarding-choice > span,
+.recommendation-pick > span {
+  flex: 1 1 auto;
+}
+
+.onboarding-choice > svg,
+.recommendation-pick > svg {
+  flex: none;
+  opacity: 0;
+  color: var(--color-success);
+}
+
+.onboarding-choice[data-selected='true'],
+.recommendation-pick[data-selected='true'] {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+}
+
+.onboarding-choice[data-selected='true'] > svg,
+.recommendation-pick[data-selected='true'] > svg {
+  opacity: 1;
+}
+
+.onboarding-choice input,
+.recommendation-pick input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.onboarding-choice:has(input:focus-visible),
+.recommendation-pick:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.recommendation-pick {
+  min-height: 62px;
+}
+
+.recommendation-pick > span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.recommendation-pick small {
+  color: var(--color-text-subtle);
+  line-height: 1.4;
+}
+
+.onboarding-actions {
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.onboarding-actions > :first-child:nth-last-child(2) {
+  margin-right: auto;
+}
+
+.goal-pill {
+  align-self: flex-start;
+  min-height: 34px;
+  padding: 5px 11px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-size: var(--text-caption);
+}
+
+/* --------------------------------------------------------------------------
+   Actual habit history calendar
+   -------------------------------------------------------------------------- */
+.calendar-card,
+.calendar-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.calendar-filter {
+  max-width: 360px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(3px, 1.4vw, 10px);
+}
+
+.calendar-weekday {
+  padding-block: 5px;
+  color: var(--color-text-subtle);
+  font-size: var(--text-micro);
+  font-weight: var(--weight-bold);
+  text-align: center;
+}
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  color: var(--color-text);
+  font-size: var(--text-supporting);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--duration-fast) ease, transform var(--duration-fast) var(--ease-out);
+}
+
+.calendar-day:disabled {
+  color: var(--color-text-subtle);
+  cursor: default;
+  opacity: 0.55;
+}
+
+.calendar-day[data-selected='true'] {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+  box-shadow: var(--shadow-xs);
+}
+
+.calendar-day__mark,
+.calendar-legend i {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.calendar-day[data-state='completed'] .calendar-day__mark,
+.calendar-legend i[data-state='completed'] {
+  background: var(--color-success);
+}
+
+.calendar-day[data-state='partial'] .calendar-day__mark,
+.calendar-legend i[data-state='partial'] {
+  background: var(--color-accent-strong);
+}
+
+.calendar-day[data-state='missed'] .calendar-day__mark,
+.calendar-legend i[data-state='missed'] {
+  background: var(--color-warning);
+}
+
+.calendar-day[data-state='skipped'] .calendar-day__mark,
+.calendar-legend i[data-state='skipped'] {
+  background: var(--color-text-subtle);
+}
+
+.calendar-day[data-state='scheduled'] .calendar-day__mark {
+  background: var(--color-border-strong);
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  color: var(--color-text-muted);
+  font-size: var(--text-micro);
+}
+
+.calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.calendar-record-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.calendar-record-list li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.calendar-record-list li span,
+.calendar-record-list li p {
+  color: var(--color-text-muted);
+  font-size: var(--text-micro);
+}
+
+.calendar-record-list li p {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 520px) {
+  .data-form__row,
+  .onboarding-choice-grid,
+  .recommendation-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .habit-card__actions,
+  .task-card__actions {
+    flex-direction: column;
+  }
+
+  .calendar-day {
+    border-radius: 9px;
+  }
+}

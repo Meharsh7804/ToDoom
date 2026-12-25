@@ -1,132 +1,214 @@
-import { useState } from 'react'
-import { ListChecks, Plus } from 'lucide-react'
-import { Button } from '../components/ui/Button'
-import { EmptyState } from '../components/ui/EmptyState'
-import { FeatureNotice } from '../components/ui/FeatureNotice'
-import { CompanionMoment } from '../components/companion/CompanionMoment'
+import { useMemo, useState } from 'react'
+import { Archive, BookOpen, Plus, Search } from 'lucide-react'
+import { Button, ButtonLink } from '../components/ui/Button'
+import { Card } from '../components/ui/Card'
 import { HabitCard } from '../components/habits/HabitCard'
-import { HABITS_MOMENT } from '../data/companion'
-import { HABIT_CATEGORIES, type HabitCategoryFilter } from '../data/mock'
+import { HabitFormDialog } from '../components/habits/HabitFormDialog'
+import { HABIT_LIBRARY, type HabitRecommendation } from '../data/habit-library'
+import { HABIT_CATEGORIES, type Habit, type HabitCategory } from '../domain/habits/types'
+import { addCalendarDays } from '../domain/habits/scheduling'
 import { usePreviewData } from '../state/preview-data'
 
-const ADD_HABIT_DETAILS = [
-  'A name, a category, a time of day and a tiny two-minute version',
-  'Cue-based reminders that follow your local time and your theme',
-  'Everything saved to your own account — never sold, never shared',
-] as const
-
-function HomeShelfIllustration() {
-  return (
-    <svg viewBox="0 0 140 100" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
-      <circle className="empty-art__halo" cx="70" cy="52" r="43" />
-      <path className="empty-art__line" d="M44 80 V44 L70 25 L96 44 V80" />
-      <path className="empty-art__line" d="M64 80 V60 Q64 55 69 55 H71 Q76 55 76 60 V80" />
-      <rect className="empty-art__fill" x="52" y="49" width="10" height="10" rx="2.5" />
-      <rect className="empty-art__fill" x="78" y="49" width="10" height="10" rx="2.5" />
-      <path className="empty-art__stem" d="M108 80 V58" />
-      <path className="empty-art__leaf" d="M108 66 C101 66 97 62 97 57 C103 57 107 60 108 66 Z" />
-      <path className="empty-art__leaf" d="M108 61 C114 61 118 57 118 52 C112 52 108 55 108 61 Z" />
-      <rect className="empty-art__ground" x="20" y="80" width="100" height="5" rx="2.5" />
-    </svg>
-  )
-}
+type HabitFilter = 'Active' | 'Paused' | 'Archived'
 
 export function HabitsPage() {
-  const { habits, toggleHabit } = usePreviewData()
-  const [category, setCategory] = useState<HabitCategoryFilter>('All')
-  const [noticeOpen, setNoticeOpen] = useState(false)
+  const {
+    habits, completions, todayKey, profile, toggleHabit, recordHabit, undoHabit, saveHabit, archiveHabit,
+    setError,
+  } = usePreviewData()
+  const [category, setCategory] = useState<'All' | HabitCategory>('All')
+  const [status, setStatus] = useState<HabitFilter>('Active')
+  const [search, setSearch] = useState('')
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState<Habit | undefined>()
+  const [recommendation, setRecommendation] = useState<HabitRecommendation | undefined>()
 
-  const visibleHabits = category === 'All' ? habits : habits.filter((habit) => habit.category === category)
-  const keptToday = habits.filter((habit) => habit.completed).length
+  const visibleHabits = useMemo(
+    () => habits.filter((habit) =>
+      habit.status === status.toLowerCase() &&
+      (category === 'All' || habit.category === category) &&
+      habit.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    ),
+    [habits, status, category, search],
+  )
+
+  const openCreate = (item?: HabitRecommendation) => {
+    setEditing(undefined)
+    setRecommendation(item)
+    setDialogOpen(true)
+  }
+  const closeDialog = () => {
+    setDialogOpen(false)
+    setEditing(undefined)
+    setRecommendation(undefined)
+  }
+  const edit = (habit: Habit) => {
+    setEditing(habit)
+    setRecommendation(undefined)
+    setDialogOpen(true)
+  }
+  const toggleStatus = async (habit: Habit) => {
+    const resume = habit.status === 'paused'
+    const pausedPeriods = [...habit.pausedPeriods]
+    if (resume) {
+      const openIndex = pausedPeriods.findLastIndex((period) => !period.endDate)
+      if (openIndex >= 0) {
+        if (pausedPeriods[openIndex].startDate === todayKey) pausedPeriods.splice(openIndex, 1)
+        else pausedPeriods[openIndex].endDate = addCalendarDays(todayKey, -1)
+      }
+    } else {
+      pausedPeriods.push({ startDate: todayKey })
+    }
+    try {
+      await saveHabit({ ...habit, status: resume ? 'active' : 'paused', pausedPeriods }, habit.id)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update this habit.')
+    }
+  }
+  const archive = async (habit: Habit) => {
+    if (!window.confirm(`Archive “${habit.name}”? Its history will be kept.`)) return
+    try { await archiveHabit(habit.id) } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not archive this habit.')
+    }
+  }
+  const complete = async (habit: Habit) => {
+    try {
+      const current = completions.find((item) => item.habitId === habit.id && item.scheduledDate === todayKey)
+      if (current?.status === 'completed' || current?.status === 'partial') {
+        await toggleHabit(habit.id)
+        return
+      }
+      if (habit.trackingType === 'binary') {
+        await recordHabit(habit.id, 'completed')
+        return
+      }
+      const rawValue = window.prompt(
+        `${habit.name}: enter progress (${habit.unit || (habit.trackingType === 'duration' ? 'minutes' : 'units')}). Target ${habit.targetValue ?? 1}.`,
+        String(habit.targetValue ?? 1),
+      )
+      if (rawValue === null) return
+      const value = Number(rawValue)
+      if (!Number.isFinite(value) || value < 0) {
+        setError('Progress must be a non-negative number.')
+        return
+      }
+      await recordHabit(habit.id, value >= (habit.targetValue ?? 1) ? 'completed' : 'partial', value)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update this habit.')
+    }
+  }
+  const skip = async (habit: Habit) => {
+    try {
+      const record = completions.find((item) => item.habitId === habit.id && item.scheduledDate === todayKey)
+      if (record?.status === 'skipped') await undoHabit(habit.id)
+      else await recordHabit(habit.id, 'skipped')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not skip this habit.')
+    }
+  }
+  const editNote = async (habit: Habit) => {
+    const record = completions.find((item) => item.habitId === habit.id && item.scheduledDate === todayKey)
+    const note = window.prompt('Add a note to today’s record (optional):', record?.notes ?? '')
+    if (note === null) return
+    try { await recordHabit(habit.id, record?.status ?? 'completed', record?.actualValue, note) } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save the note.')
+    }
+  }
+
+  const alreadyAdded = new Set(habits.map((habit) => habit.name.toLocaleLowerCase()))
+  const suggestions = HABIT_LIBRARY.filter((item) =>
+    !alreadyAdded.has(item.name.toLocaleLowerCase()) &&
+    (category === 'All' || item.category === category) &&
+    item.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+  )
 
   return (
     <div className="page habits-page">
       <header className="page-head page-head--split">
         <div className="page-head__text">
-          <p className="eyebrow">Habits</p>
-          <h1 className="page-title">Small promises, kept daily.</h1>
-          <p className="page-head__sub">
-            Six gentle habits across health, mind and craft. Tick one off to see your progress update on Home
-            and here — this Phase 0 preview keeps changes in this tab only.
-          </p>
+          <p className="eyebrow">Habit studio</p>
+          <h1 className="page-title">Small promises, kept your way.</h1>
+          <p className="page-head__sub">Design a clear cue, choose an easy first step, and connect each habit to something that matters to you.</p>
         </div>
-        <Button variant="primary" iconLeft={<Plus size={16} />} onClick={() => setNoticeOpen(true)}>
-          New habit
-        </Button>
+        <Button variant="primary" iconLeft={<Plus size={16} />} onClick={() => openCreate()}>New habit</Button>
       </header>
 
-      <CompanionMoment
-        className="habits-companion"
-        mood={HABITS_MOMENT.mood}
-        message={HABITS_MOMENT.message}
-        detail={HABITS_MOMENT.detail}
-        dismissLabel="Dismiss habit tip from Momo"
-        expandLabel="How do I pair a habit?"
-      />
-
       <div className="habits-toolbar">
+        <label className="habit-search">
+          <Search size={16} aria-hidden="true" />
+          <span className="sr-only">Search habits and recommendations</span>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search habits" />
+        </label>
         <div className="filter-chips" role="group" aria-label="Filter habits by category">
-          {HABIT_CATEGORIES.map((item) => {
-            const count =
-              item === 'All' ? habits.length : habits.filter((habit) => habit.category === item).length
-            return (
-              <button
-                key={item}
-                type="button"
-                className="filter-chip"
-                aria-pressed={category === item}
-                onClick={() => setCategory(item)}
-              >
-                <span>{item}</span>
-                <span className="filter-chip__count tabular">{count}</span>
-              </button>
-            )
-          })}
-        </div>
-        <p className="habits-count" role="status">
-          {category === 'All'
-            ? `Showing all ${habits.length} habits`
-            : `Showing ${visibleHabits.length} of ${habits.length} in ${category}`}{' '}
-          · <span className="tabular">{keptToday}</span> kept today
-        </p>
-      </div>
-
-      {visibleHabits.length === 0 ? (
-        <EmptyState
-          illustration={<HomeShelfIllustration />}
-          title="No home habits yet"
-          description="Home habits are the tiny resets that make your space feel like yours — clearing the desk, watering the plants, making the bed. This shelf is ready when you are."
-          action={
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                iconLeft={<Plus size={15} />}
-                onClick={() => setNoticeOpen(true)}
-              >
-                Add a home habit
-              </Button>
-              <Button variant="ghost" size="sm" iconLeft={<ListChecks size={15} />} onClick={() => setCategory('All')}>
-                Show all habits
-              </Button>
-            </>
-          }
-        />
-      ) : (
-        <div className="habit-grid habit-grid--full">
-          {visibleHabits.map((habit) => (
-            <HabitCard key={habit.id} habit={habit} onToggle={toggleHabit} />
+          <button type="button" className="filter-chip" aria-pressed={category === 'All'} onClick={() => setCategory('All')}>All areas</button>
+          {HABIT_CATEGORIES.map((item) => (
+            <button key={item} type="button" className="filter-chip" aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>
           ))}
         </div>
-      )}
+        <div className="filter-chips" role="group" aria-label="Filter habits by status">
+          {(['Active', 'Paused', 'Archived'] as const).map((item) => (
+            <button key={item} type="button" className="filter-chip" aria-pressed={status === item} onClick={() => setStatus(item)}>{item}</button>
+          ))}
+        </div>
+      </div>
 
-      <FeatureNotice
-        open={noticeOpen}
-        onClose={() => setNoticeOpen(false)}
-        title="Add a new habit"
-        description="Habit creation arrives in Phase 1. For now, this preview shows the collection UI and lets you tick the sample habits already here."
-        details={ADD_HABIT_DETAILS}
-      />
+      <section className="section-stack" aria-labelledby="habit-list-title">
+        <div className="habits-section-title">
+          <div><p className="eyebrow">{status}</p><h2 id="habit-list-title" className="section-title">{visibleHabits.length ? `${visibleHabits.length} ${visibleHabits.length === 1 ? 'habit' : 'habits'}` : 'A little room to grow'}</h2></div>
+          <ButtonLink to="/calendar" variant="ghost" size="sm">View calendar</ButtonLink>
+        </div>
+        {visibleHabits.length ? (
+          <div className="habit-grid habit-grid--full">
+            {visibleHabits.map((habit) => (
+              <HabitCard
+                key={habit.id}
+                habit={habit}
+                onToggle={() => complete(habit)}
+                completions={completions}
+                todayKey={todayKey}
+                timeZone={profile?.timezone}
+                onEdit={edit}
+                onStatusChange={toggleStatus}
+                onArchive={status === 'Archived' ? undefined : archive}
+                onSkip={skip}
+                onNote={editNote}
+              />
+            ))}
+          </div>
+        ) : (
+          <Card padding="lg" className="home-empty">
+            <Archive size={24} aria-hidden="true" />
+            <h3>{status === 'Archived' ? 'No archived habits' : status === 'Paused' ? 'No paused habits' : 'Your habit space is ready'}</h3>
+            <p>{status === 'Active' ? 'Start with one tiny action you can repeat. You can change the schedule and details at any time.' : 'Habits in this section will appear here, and their past records remain saved.'}</p>
+            {status === 'Active' && <Button variant="soft" size="sm" onClick={() => openCreate()}>Create a habit</Button>}
+          </Card>
+        )}
+      </section>
+
+      <section className="section-stack" aria-labelledby="library-title">
+        <div className="habits-section-title">
+          <div><p className="eyebrow">Thoughtful starting points</p><h2 id="library-title" className="section-title">Habit library</h2></div>
+          <BookOpen size={20} aria-hidden="true" />
+        </div>
+        <div className="library-grid">
+          {suggestions.map((item) => (
+            <article className="library-card card" key={item.name}>
+              <div className="library-card__body">
+                <div className="library-card__heading"><h3>{item.name}</h3><span className="badge badge--neutral badge--sm">{item.category}</span></div>
+                <p>{item.description}</p>
+                <dl>
+                  <div><dt>Start with</dt><dd>{item.minimumAction}</dd></div>
+                  <div><dt>When</dt><dd>{item.trigger}</dd></div>
+                  <div><dt>Why it may help</dt><dd>{item.reason}</dd></div>
+                </dl>
+              </div>
+              <Button variant="secondary" size="sm" onClick={() => openCreate(item)}>Customize & add</Button>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {dialogOpen && <HabitFormDialog key={editing?.id ?? recommendation?.name ?? 'new'} open onClose={closeDialog} onSave={saveHabit} todayKey={todayKey} habit={editing} recommendation={recommendation} />}
     </div>
   )
 }

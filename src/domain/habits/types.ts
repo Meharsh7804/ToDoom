@@ -1,0 +1,118 @@
+export const HABIT_CATEGORIES = [
+  'Health',
+  'Wellbeing',
+  'Learning',
+  'Career',
+  'Discipline',
+  'Relationships',
+  'Finance',
+  'Creativity',
+] as const
+
+export type HabitCategory = (typeof HABIT_CATEGORIES)[number]
+export type HabitStatus = 'active' | 'paused' | 'archived'
+export type TrackingType = 'binary' | 'numeric' | 'duration'
+export type HabitRecordStatus = 'completed' | 'partial' | 'skipped'
+export type HabitTiming = 'Morning' | 'Afternoon' | 'Evening' | 'Night' | 'Custom'
+
+export interface HabitSchedule {
+  frequency: 'daily' | 'weekdays' | 'custom'
+  weekdays: number[]
+  weeklyTarget: number
+  startDate: string
+  endDate?: string
+}
+
+export interface Habit {
+  id: string
+  name: string
+  description: string
+  category: HabitCategory
+  identityGoal: string
+  trigger: string
+  stacking: string
+  minimumAction: string
+  targetAction: string
+  starterAction: string
+  expectedDuration: number
+  trackingType: TrackingType
+  targetValue?: number
+  unit?: string
+  schedule: HabitSchedule
+  preferredTime: HabitTiming
+  customTime?: string
+  reminder: { enabled: boolean; time?: string }
+  status: HabitStatus
+  pausedPeriods: { startDate: string; endDate?: string }[]
+  archivedOn?: string
+  createdAt: string
+  updatedAt: string
+  order: number
+}
+
+export interface HabitCompletion {
+  id: string
+  habitId: string
+  scheduledDate: string
+  status: HabitRecordStatus
+  actualValue?: number
+  unit?: string
+  notes: string
+  completedAt: string
+}
+
+export type TaskPriority = 'low' | 'normal' | 'high' | 'critical'
+
+export interface Task {
+  id: string
+  title: string
+  description: string
+  priority: TaskPriority
+  category: string
+  dueDate: string
+  scheduledTime?: string
+  estimatedDuration?: number
+  notes: string
+  status: 'active' | 'completed'
+  createdAt: string
+  updatedAt: string
+  completedAt?: string
+  order: number
+}
+
+export interface UserProfile {
+  id: 'local'
+  displayName: string
+  avatarInitials?: string
+  preferredLanguage?: string
+  timezone: string
+  lifeAreas: string[]
+  goals: string[]
+  wakeTime?: string
+  sleepTime?: string
+  workoutTime?: string
+  availableMinutes?: number
+  dailyCommitment?: number
+  onboardingCompletedAt?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DailyReflection {
+  id: string
+  date: string
+  biggestWin: string
+  improvement: string
+  gratitude: string
+  createdAt: string
+}
+
+export interface LocalDataSnapshot {
+  version: 1
+  exportedAt: string
+  profile: UserProfile | null
+  habits: Habit[]
+  completions: HabitCompletion[]
+  tasks: Task[]
+  reflections: DailyReflection[]
+}

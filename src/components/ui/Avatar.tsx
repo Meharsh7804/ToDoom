@@ -9,12 +9,13 @@ function getInitials(name: string): string {
 
 interface AvatarProps {
   name: string
+  initials?: string
   size?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string
 }
 
 /** Initial-based avatar. No external images are loaded. */
-export function Avatar({ name, size = 'md', className }: AvatarProps) {
+export function Avatar({ name, initials, size = 'md', className }: AvatarProps) {
   return (
     <span
       className={['avatar', `avatar--${size}`, className ?? ''].filter(Boolean).join(' ')}
@@ -22,7 +23,7 @@ export function Avatar({ name, size = 'md', className }: AvatarProps) {
       aria-label={name}
     >
       <span className="avatar__initials" aria-hidden="true">
-        {getInitials(name)}
+        {initials?.trim().slice(0, 3).toUpperCase() || getInitials(name)}
       </span>
     </span>
   )

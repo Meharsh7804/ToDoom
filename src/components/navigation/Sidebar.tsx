@@ -1,13 +1,15 @@
 import { Link, NavLink } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { APP_TAGLINE, NAV_ITEMS } from '../../config/navigation'
-import { USER } from '../../data/mock'
 import { Avatar } from '../ui/Avatar'
 import { Logo } from '../brand/Logo'
 import { ThemeQuickSwitch } from '../theme/ThemeSelector'
+import { usePreviewData } from '../../state/preview-data'
 
 /** Persistent left sidebar for desktop (>=1200px). */
 export function Sidebar() {
+  const { profile } = usePreviewData()
+  const displayName = profile?.displayName || 'Your profile'
   return (
     <aside className="sidebar" aria-label="Sidebar">
       <div className="sidebar__top">
@@ -47,15 +49,15 @@ export function Sidebar() {
         </div>
 
         <Link to="/profile" className="sidebar__profile">
-          <Avatar name={USER.name} size="md" />
+          <Avatar name={profile?.displayName || 'ToDoom'} initials={profile?.avatarInitials} size="md" />
           <span className="sidebar__profile-text">
-            <span className="sidebar__profile-name">{USER.name}</span>
-            <span className="sidebar__profile-meta">Level 3 · Growing roots</span>
+            <span className="sidebar__profile-name">{displayName}</span>
+            <span className="sidebar__profile-meta">Saved on this device</span>
           </span>
           <ChevronRight size={16} aria-hidden="true" className="sidebar__profile-chevron" />
         </Link>
 
-        <p className="sidebar__preview-note">Phase 0 preview · sample data, local only.</p>
+        <p className="sidebar__preview-note">Private · stored locally</p>
       </div>
     </aside>
   )

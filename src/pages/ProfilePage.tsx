@@ -3,16 +3,18 @@ import {
   Accessibility,
   Bell,
   ChevronRight,
+  Download,
   Info,
   LifeBuoy,
-  Pencil,
   ShieldCheck,
   Sparkles,
+  Upload,
   type LucideIcon,
 } from 'lucide-react'
+import { useRef } from 'react'
 import { Avatar } from '../components/ui/Avatar'
 import { Badge } from '../components/ui/Badge'
-import { Button } from '../components/ui/Button'
+import { Button, ButtonLink } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { FeatureNotice } from '../components/ui/FeatureNotice'
 import { ResponsiveDialog } from '../components/ui/ResponsiveDialog'
@@ -25,7 +27,8 @@ import {
   COMPANION_MOOD_LABELS,
   type CompanionMood,
 } from '../components/companion/moods'
-import { USER } from '../data/mock'
+import { usePreviewData } from '../state/preview-data'
+import { loadLocalData, replaceLocalData, validateSnapshot } from '../persistence/database'
 
 interface NoticeContent {
   title: string
@@ -39,18 +42,8 @@ interface SettingsRow {
   label: string
   hint: string
   icon: LucideIcon
+  status: string
   notice: NoticeContent
-}
-
-const EDIT_PROFILE_NOTICE: NoticeContent = {
-  title: 'Edit profile',
-  description:
-    'Profile editing arrives in Phase 1. Your name, avatar and tagline will be yours to change whenever you like.',
-  details: [
-    'Name, photo or initials, and a personal tagline',
-    'Your timezone — so themes and reminders follow your day',
-    'Nothing is shared anywhere without your say-so',
-  ],
 }
 
 const SETTINGS_ROWS: readonly SettingsRow[] = [
@@ -59,14 +52,15 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
     label: 'Notifications & reminders',
     hint: 'Gentle nudges at the right moment',
     icon: Bell,
+    status: 'Saved preference',
     notice: {
       title: 'Notifications & reminders',
       description:
-        'Reminders aren’t part of Phase 0. When they arrive, they’ll follow your local time and the habits you choose — gentle, never guilt-driven.',
+        'Reminder times can be saved per habit, but browser notifications are not sent in this local-only release.',
       details: [
-        'One quiet nudge per habit, at the time you pick',
-        'Quiet hours that match your sleep and your theme',
-        'Everything optional, adjustable and off by default',
+        'Reminder times are kept as preferences on this device',
+        'Browser notifications are not currently scheduled',
+        'You can disable a reminder from the habit editor',
       ],
     },
   },
@@ -75,14 +69,15 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
     label: 'Privacy & data',
     hint: 'Your words stay yours',
     icon: ShieldCheck,
+    status: 'Ready',
     notice: {
       title: 'Privacy & data',
       description:
-        'There’s no account and no server in Phase 0 — sample data lives in this tab’s memory and disappears when you refresh or close it.',
+        'Your profile, habits, tasks and history are stored in this browser using IndexedDB. Nothing is sent to a server.',
       details: [
         'No trackers, no ads and no third-party analytics',
-        'Only your theme preference is stored, and only in this browser',
-        'In a later phase: export or delete everything in one tap',
+        'Export a JSON backup or replace local data with a validated backup',
+        'Clearing this browser’s site data removes your local information',
       ],
     },
   },
@@ -91,6 +86,7 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
     label: 'Accessibility & display',
     hint: 'Text size, motion and contrast',
     icon: Accessibility,
+    status: 'Partial',
     notice: {
       title: 'Accessibility & display',
       description:
@@ -107,10 +103,11 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
     label: 'Help & support',
     hint: 'Questions, ideas, kind words',
     icon: LifeBuoy,
+    status: 'Info',
     notice: {
       title: 'Help & support',
       description:
-        'Support isn’t wired up in Phase 0. This row is a preview of where help will live once ToDoom grows.',
+        'A dedicated help centre is not included in this local release.',
       details: [
         'A short guided tour of habits, growth and rewards',
         'Answers to common questions about streaks and milestones',
@@ -121,18 +118,19 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
   {
     id: 'about',
     label: 'About ToDoom',
-    hint: 'Phase 0 · Design foundation',
+    hint: 'About this local app',
     icon: Info,
+    status: 'Ready',
     notice: {
-      badge: 'Phase 0 · Version 0.1.0',
+      badge: 'Version 0.2.0',
       title: 'About ToDoom',
       description:
         'ToDoom is a warm, personal growth companion — build habits, keep small promises, and become someone you’re proud of.',
       details: [
-        'Phase 0: design foundation and application shell',
+        'Habit schedules, one-time tasks and progress are managed locally',
         'React, Vite and TypeScript — zero paid services, no backend',
         'Fonts are self-hosted (Manrope & Inter); Momo is drawn locally in SVG',
-        'Theme preference is saved in this browser; everything else is sample data',
+        'IndexedDB stores personal records on this device; theme preference stays in localStorage',
       ],
     },
   },
@@ -204,6 +202,39 @@ export function ProfilePage() {
   const [mood, setMood] = useState<CompanionMood>('happy')
   const [notice, setNotice] = useState<NoticeContent | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
+  const { profile, setError, refresh } = usePreviewData()
+  const importInput = useRef<HTMLInputElement>(null)
+  const downloadBackup = async () => {
+    try {
+      const snapshot = await loadLocalData()
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `todoom-backup-${new Date().toISOString().slice(0, 10)}.json`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not export your data.')
+    }
+  }
+  const importBackup = async (file?: File) => {
+    if (!file) return
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      if (!validateSnapshot(parsed)) throw new Error('This file is not a valid ToDoom backup.')
+      if (!window.confirm('Replace all ToDoom data on this device with this backup? This cannot be undone.')) return
+      await replaceLocalData(parsed)
+      await refresh()
+      setError(null)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not import this backup.')
+    } finally {
+      if (importInput.current) importInput.current.value = ''
+    }
+  }
 
   const openNotice = (content: NoticeContent) => {
     setNotice(content)
@@ -214,30 +245,27 @@ export function ProfilePage() {
     <div className="page profile-page">
       <Card radius="lg" padding="lg" className="profile-hero">
         <div className="profile-hero__id">
-          <Avatar name={USER.name} size="xl" />
+          <Avatar name={profile?.displayName || 'ToDoom'} initials={profile?.avatarInitials} size="xl" />
           <div className="profile-hero__text">
             <p className="eyebrow">
-              Profile · Day <span className="tabular">{USER.daysIn}</span>
+              Your local profile
             </p>
-            <h1 className="page-title">{USER.name}</h1>
-            <p className="profile-hero__tagline">{USER.tagline}</p>
+            <h1 className="page-title">{profile?.displayName || 'Welcome to ToDoom'}</h1>
+            <p className="profile-hero__tagline">Become someone you’re proud of — one small, steady step at a time.</p>
           </div>
         </div>
         <div className="profile-hero__side">
           <div className="profile-hero__badges">
-            <Badge tone="primary" icon={<Sparkles size={12} />}>
-              {USER.level} · {USER.levelName}
-            </Badge>
-            <Badge tone="neutral">Phase 0 sample profile</Badge>
+            <Badge tone="primary" icon={<Sparkles size={12} />}>Personal growth</Badge>
+            <Badge tone="neutral">{profile?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}</Badge>
           </div>
-          <Button
+          <ButtonLink
             variant="secondary"
             size="sm"
-            iconLeft={<Pencil size={15} />}
-            onClick={() => openNotice(EDIT_PROFILE_NOTICE)}
+            to="/onboarding?edit=1"
           >
-            Edit profile
-          </Button>
+            Edit preferences
+          </ButtonLink>
         </div>
       </Card>
 
@@ -280,7 +308,7 @@ export function ProfilePage() {
           id="profile-settings-title"
           eyebrow="Settings"
           title="Preferences"
-          description="Most preferences arrive in Phase 1. Tap any row to see exactly what it will do."
+          description="Your theme, companion and private local data are managed here."
         />
         <ul className="settings-list" aria-labelledby="profile-settings-title">
           {SETTINGS_ROWS.map((row) => {
@@ -295,8 +323,8 @@ export function ProfilePage() {
                     <span className="settings-row__title">{row.label}</span>
                     <span className="settings-row__desc">{row.hint}</span>
                   </span>
-                  <Badge tone="neutral" size="sm">
-                    Soon
+                  <Badge tone={row.status === 'Ready' ? 'success' : 'neutral'} size="sm">
+                    {row.status}
                   </Badge>
                   <ChevronRight size={16} aria-hidden="true" className="settings-row__chevron" />
                 </button>
@@ -306,11 +334,24 @@ export function ProfilePage() {
         </ul>
       </Card>
 
+      <Card radius="lg" padding="lg" className="card-stack card-stack--tight">
+        <SectionHeader
+          id="profile-data-title"
+          eyebrow="Your data"
+          title="Local backup"
+          description="Download a portable copy or restore a previously exported ToDoom backup. Import replaces the data currently on this device."
+        />
+        <div className="profile-data-actions">
+          <Button variant="secondary" iconLeft={<Download size={16} />} onClick={() => void downloadBackup()}>Export JSON backup</Button>
+          <Button variant="secondary" iconLeft={<Upload size={16} />} onClick={() => importInput.current?.click()}>Import backup</Button>
+          <input ref={importInput} className="sr-only" type="file" accept="application/json,.json" aria-label="Choose ToDoom JSON backup" onChange={(event) => void importBackup(event.target.files?.[0])} />
+        </div>
+      </Card>
+
       <p className="phase-note">
         <Info size={16} aria-hidden="true" />
         <span>
-          You’re looking at Phase 0 — ToDoom’s design foundation. Everything except your theme choice is sample data
-          held in this tab; there’s no account, no server, and nothing leaves your browser.
+          Your profile, habits, tasks and activity are stored on this device. There is no account, cloud service or network-based assistant.
         </span>
       </p>
 

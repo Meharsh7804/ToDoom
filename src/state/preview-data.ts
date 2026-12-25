@@ -1,15 +1,38 @@
 import { createContext, useContext } from 'react'
-import type { FocusTask, Habit } from '../data/mock'
+import type { DailyReflection, Habit, HabitCompletion, HabitRecordStatus, Task, UserProfile } from '../domain/habits/types'
+
+export interface HabitDraft extends Omit<Habit, 'id' | 'createdAt' | 'updatedAt' | 'order'> {}
+export interface TaskDraft extends Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'completedAt' | 'order'> {}
+export interface ReflectionDraft extends Pick<DailyReflection, 'biggestWin' | 'improvement' | 'gratitude'> {}
 
 export interface PreviewDataValue {
+  ready: boolean
+  error: string | null
   habits: Habit[]
-  tasks: FocusTask[]
+  tasks: Task[]
+  todayTasks: Task[]
+  completions: HabitCompletion[]
+  reflections: DailyReflection[]
+  profile: UserProfile | null
+  todayKey: string
   completedHabits: number
   totalHabits: number
   completedTasks: number
   totalTasks: number
-  toggleHabit: (id: string) => void
-  toggleTask: (id: string) => void
+  toggleHabit: (id: string) => Promise<void>
+  recordHabit: (id: string, status: HabitRecordStatus, actualValue?: number, notes?: string) => Promise<void>
+  undoHabit: (id: string) => Promise<void>
+  saveHabit: (draft: HabitDraft, id?: string) => Promise<string>
+  archiveHabit: (id: string) => Promise<void>
+  reorderHabit: (id: string, direction: -1 | 1) => Promise<void>
+  saveTask: (draft: TaskDraft, id?: string) => Promise<string>
+  toggleTask: (id: string) => Promise<void>
+  deleteTask: (id: string) => Promise<void>
+  reorderTask: (id: string, direction: -1 | 1) => Promise<void>
+  saveProfile: (profile: Omit<UserProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>
+  saveReflection: (draft: ReflectionDraft, date: string) => Promise<void>
+  refresh: () => Promise<void>
+  setError: (message: string | null) => void
 }
 
 export const PreviewDataContext = createContext<PreviewDataValue | null>(null)

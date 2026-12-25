@@ -10,6 +10,14 @@ import type {
   UserProfile,
   WeeklyReflection,
 } from '../domain/habits/types'
+import type {
+  CompanionEvent,
+  CompanionEventDraft,
+  CompanionInteraction,
+  CompanionMemory,
+  CompanionProfile,
+  CompanionTutorialRecord,
+} from '../domain/companion/types'
 
 export interface HabitDraft extends Omit<Habit, 'id' | 'createdAt' | 'updatedAt' | 'order'> {}
 export interface TaskDraft extends Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'completedAt' | 'order'> {}
@@ -28,6 +36,11 @@ export interface PreviewDataValue {
   weeklyReflections: WeeklyReflection[]
   monthlyReflections: MonthlyReflection[]
   milestones: PersonalMilestone[]
+  companionProfile: CompanionProfile
+  companionMemories: CompanionMemory[]
+  companionInteractions: CompanionInteraction[]
+  companionEvents: CompanionEvent[]
+  companionTutorials: CompanionTutorialRecord[]
   profile: UserProfile | null
   todayKey: string
   completedHabits: number
@@ -49,6 +62,16 @@ export interface PreviewDataValue {
   saveWeeklyReflection: (draft: WeeklyReflectionDraft) => Promise<void>
   saveMonthlyReflection: (draft: MonthlyReflectionDraft) => Promise<void>
   deleteReflection: (type: 'daily' | 'weekly' | 'monthly', id: string) => Promise<void>
+  updateCompanionProfile: (draft: Omit<CompanionProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>
+  resetCompanion: () => Promise<void>
+  emitCompanionEvent: (draft: CompanionEventDraft) => Promise<void>
+  dismissCompanionInteraction: (id: string) => Promise<void>
+  deleteCompanionMemory: (id: string) => Promise<void>
+  clearCompanionMemory: () => Promise<void>
+  clearCompanionHistory: () => Promise<void>
+  saveCompanionTutorial: (tutorialId: string, status: CompanionTutorialRecord['status']) => Promise<void>
+  deleteCompanionTutorial: (tutorialId: string) => Promise<void>
+  resetCompanionTutorials: () => Promise<void>
   refresh: () => Promise<void>
   setError: (message: string | null) => void
 }

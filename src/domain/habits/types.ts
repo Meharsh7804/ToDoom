@@ -1,3 +1,11 @@
+import type {
+  CompanionEvent,
+  CompanionInteraction,
+  CompanionMemory,
+  CompanionProfile,
+  CompanionTutorialRecord,
+} from '../companion/types'
+
 export const HABIT_CATEGORIES = [
   'Health',
   'Wellbeing',
@@ -145,7 +153,7 @@ export interface PersonalMilestone {
 }
 
 export interface LocalDataSnapshot {
-  version: 1 | 2
+  version: 1 | 2 | 3
   exportedAt: string
   profile: UserProfile | null
   habits: Habit[]
@@ -155,4 +163,9 @@ export interface LocalDataSnapshot {
   weeklyReflections?: WeeklyReflection[]
   monthlyReflections?: MonthlyReflection[]
   milestones?: PersonalMilestone[]
+  companionProfile?: CompanionProfile | null
+  companionMemories?: CompanionMemory[]
+  companionInteractions?: CompanionInteraction[]
+  companionEvents?: CompanionEvent[]
+  companionTutorials?: CompanionTutorialRecord[]
 }

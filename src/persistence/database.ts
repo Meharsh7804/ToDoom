@@ -9,11 +9,18 @@ import type {
   UserProfile,
   WeeklyReflection,
 } from '../domain/habits/types'
+import type {
+  CompanionEvent,
+  CompanionInteraction,
+  CompanionMemory,
+  CompanionProfile,
+  CompanionTutorialRecord,
+} from '../domain/companion/types'
 import { HABIT_CATEGORIES } from '../domain/habits/types.ts'
 import { localDateKey } from '../domain/habits/scheduling.ts'
 
 const DATABASE_NAME = 'todoom-local'
-const DATABASE_VERSION = 2
+const DATABASE_VERSION = 3
 type StoreName =
   | 'profile'
   | 'habits'
@@ -23,6 +30,11 @@ type StoreName =
   | 'weeklyReflections'
   | 'monthlyReflections'
   | 'milestones'
+  | 'companionProfiles'
+  | 'companionMemories'
+  | 'companionInteractions'
+  | 'companionEvents'
+  | 'companionTutorials'
 
 let databasePromise: Promise<IDBDatabase> | undefined
 
@@ -50,6 +62,19 @@ function openDatabase(): Promise<IDBDatabase> {
         db.createObjectStore('monthlyReflections', { keyPath: 'id' }).createIndex('by-month', 'month', { unique: true })
       }
       if (!db.objectStoreNames.contains('milestones')) db.createObjectStore('milestones', { keyPath: 'id' }).createIndex('by-achieved-at', 'achievedAt')
+      if (!db.objectStoreNames.contains('companionProfiles')) db.createObjectStore('companionProfiles', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('companionMemories')) {
+        db.createObjectStore('companionMemories', { keyPath: 'id' }).createIndex('by-created-at', 'createdAt')
+      }
+      if (!db.objectStoreNames.contains('companionInteractions')) {
+        db.createObjectStore('companionInteractions', { keyPath: 'id' }).createIndex('by-created-at', 'createdAt')
+      }
+      if (!db.objectStoreNames.contains('companionEvents')) {
+        db.createObjectStore('companionEvents', { keyPath: 'id' }).createIndex('by-created-at', 'createdAt')
+      }
+      if (!db.objectStoreNames.contains('companionTutorials')) {
+        db.createObjectStore('companionTutorials', { keyPath: 'id' }).createIndex('by-tutorial-id', 'tutorialId', { unique: true })
+      }
     }
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close()
@@ -87,10 +112,14 @@ async function transact<T>(
 
 export async function loadLocalData(): Promise<LocalDataSnapshot> {
   return transact(
-    ['profile', 'habits', 'completions', 'tasks', 'reflections', 'weeklyReflections', 'monthlyReflections', 'milestones'],
+    [
+      'profile', 'habits', 'completions', 'tasks', 'reflections', 'weeklyReflections', 'monthlyReflections', 'milestones',
+      'companionProfiles', 'companionMemories', 'companionInteractions', 'companionEvents', 'companionTutorials',
+    ],
     'readonly',
     async (tx) => {
-    const [profiles, habits, completions, tasks, reflections, weeklyReflections, monthlyReflections, milestones] = await Promise.all([
+    const [profiles, habits, completions, tasks, reflections, weeklyReflections, monthlyReflections, milestones,
+      companionProfiles, companionMemories, companionInteractions, companionEvents, companionTutorials] = await Promise.all([
       requestResult<UserProfile[]>(tx.objectStore('profile').getAll()),
       requestResult<Habit[]>(tx.objectStore('habits').getAll()),
       requestResult<HabitCompletion[]>(tx.objectStore('completions').getAll()),
@@ -99,9 +128,14 @@ export async function loadLocalData(): Promise<LocalDataSnapshot> {
       requestResult<WeeklyReflection[]>(tx.objectStore('weeklyReflections').getAll()),
       requestResult<MonthlyReflection[]>(tx.objectStore('monthlyReflections').getAll()),
       requestResult<PersonalMilestone[]>(tx.objectStore('milestones').getAll()),
+      requestResult<CompanionProfile[]>(tx.objectStore('companionProfiles').getAll()),
+      requestResult<CompanionMemory[]>(tx.objectStore('companionMemories').getAll()),
+      requestResult<CompanionInteraction[]>(tx.objectStore('companionInteractions').getAll()),
+      requestResult<CompanionEvent[]>(tx.objectStore('companionEvents').getAll()),
+      requestResult<CompanionTutorialRecord[]>(tx.objectStore('companionTutorials').getAll()),
     ])
     return {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       profile: profiles[0] ?? null,
       habits: habits.sort((a, b) => a.order - b.order),
@@ -111,6 +145,11 @@ export async function loadLocalData(): Promise<LocalDataSnapshot> {
       weeklyReflections,
       monthlyReflections,
       milestones,
+      companionProfile: companionProfiles[0] ?? null,
+      companionMemories,
+      companionInteractions: companionInteractions.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      companionEvents: companionEvents.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      companionTutorials,
     }
   })
 }
@@ -129,17 +168,68 @@ export async function deleteRecord(store: StoreName, id: string): Promise<void> 
   await transact([store], 'readwrite', (tx) => requestResult(tx.objectStore(store).delete(id)).then(() => undefined))
 }
 
+export async function saveCompanionActivity(
+  event: CompanionEvent,
+  interaction: CompanionInteraction | null,
+  memory: CompanionMemory | null,
+): Promise<void> {
+  const stores: StoreName[] = ['companionEvents']
+  if (interaction) stores.push('companionInteractions')
+  if (memory) stores.push('companionMemories')
+  await transact(stores, 'readwrite', async (tx) => {
+    const writes = [requestResult(tx.objectStore('companionEvents').put(event))]
+    if (interaction) writes.push(requestResult(tx.objectStore('companionInteractions').put(interaction)))
+    if (memory) writes.push(requestResult(tx.objectStore('companionMemories').put(memory)))
+    await Promise.all(writes)
+    const [events, interactions] = await Promise.all([
+      requestResult<CompanionEvent[]>(tx.objectStore('companionEvents').getAll()),
+      interaction
+        ? requestResult<CompanionInteraction[]>(tx.objectStore('companionInteractions').getAll())
+        : Promise.resolve([]),
+    ])
+    const staleEvents = events.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(250)
+    const staleInteractions = interactions.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(100)
+    await Promise.all([
+      ...staleEvents.map((item) => requestResult(tx.objectStore('companionEvents').delete(item.id))),
+      ...staleInteractions.map((item) => requestResult(tx.objectStore('companionInteractions').delete(item.id))),
+    ])
+  })
+}
+
+export async function clearCompanionMemories(): Promise<void> {
+  await transact(['companionMemories'], 'readwrite', (tx) =>
+    requestResult(tx.objectStore('companionMemories').clear()).then(() => undefined),
+  )
+}
+
+export async function clearCompanionHistory(): Promise<void> {
+  await transact(['companionEvents', 'companionInteractions'], 'readwrite', async (tx) => {
+    await Promise.all([
+      requestResult(tx.objectStore('companionEvents').clear()),
+      requestResult(tx.objectStore('companionInteractions').clear()),
+    ])
+  })
+}
+
 export async function replaceLocalData(snapshot: LocalDataSnapshot): Promise<void> {
-  const stores: StoreName[] = ['profile', 'habits', 'completions', 'tasks', 'reflections', 'weeklyReflections', 'monthlyReflections', 'milestones']
+  const stores: StoreName[] = [
+    'profile', 'habits', 'completions', 'tasks', 'reflections', 'weeklyReflections', 'monthlyReflections', 'milestones',
+    'companionProfiles', 'companionMemories', 'companionInteractions', 'companionEvents', 'companionTutorials',
+  ]
   await transact(stores, 'readwrite', async (tx) => {
     for (const storeName of stores) {
       const store = tx.objectStore(storeName)
       await requestResult(store.clear())
       const records: object[] = storeName === 'profile'
         ? snapshot.profile ? [snapshot.profile] : []
+        : storeName === 'companionProfiles' ? snapshot.companionProfile ? [snapshot.companionProfile] : []
         : storeName === 'weeklyReflections' ? snapshot.weeklyReflections ?? []
           : storeName === 'monthlyReflections' ? snapshot.monthlyReflections ?? []
             : storeName === 'milestones' ? snapshot.milestones ?? []
+              : storeName === 'companionMemories' ? snapshot.companionMemories ?? []
+                : storeName === 'companionInteractions' ? snapshot.companionInteractions ?? []
+                  : storeName === 'companionEvents' ? snapshot.companionEvents ?? []
+                    : storeName === 'companionTutorials' ? snapshot.companionTutorials ?? []
               : snapshot[storeName]
       await Promise.all(records.map((record) => requestResult(store.put(record))))
     }
@@ -167,17 +257,31 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
   const data = value
   if (
     !isObject(data) ||
-    ![1, 2].includes(Number(data.version)) ||
+    ![1, 2, 3].includes(Number(data.version)) ||
     !isTimestamp(data.exportedAt) ||
     !Array.isArray(data.habits) ||
     !Array.isArray(data.completions) ||
     !Array.isArray(data.tasks) ||
     !Array.isArray(data.reflections) ||
-    (data.version === 2 && (!Array.isArray(data.weeklyReflections) || !Array.isArray(data.monthlyReflections) || !Array.isArray(data.milestones))) ||
+    (Number(data.version) >= 2 && (!Array.isArray(data.weeklyReflections) || !Array.isArray(data.monthlyReflections) || !Array.isArray(data.milestones))) ||
     (data.version === 1 && (
       (data.weeklyReflections !== undefined && !Array.isArray(data.weeklyReflections)) ||
       (data.monthlyReflections !== undefined && !Array.isArray(data.monthlyReflections)) ||
       (data.milestones !== undefined && !Array.isArray(data.milestones))
+    )) ||
+    (data.version === 3 && (
+      !(data.companionProfile === null || isObject(data.companionProfile)) ||
+      !Array.isArray(data.companionMemories) ||
+      !Array.isArray(data.companionInteractions) ||
+      !Array.isArray(data.companionEvents) ||
+      !Array.isArray(data.companionTutorials)
+    )) ||
+    (Number(data.version) < 3 && (
+      (data.companionProfile !== undefined && data.companionProfile !== null && !isObject(data.companionProfile)) ||
+      (data.companionMemories !== undefined && !Array.isArray(data.companionMemories)) ||
+      (data.companionInteractions !== undefined && !Array.isArray(data.companionInteractions)) ||
+      (data.companionEvents !== undefined && !Array.isArray(data.companionEvents)) ||
+      (data.companionTutorials !== undefined && !Array.isArray(data.companionTutorials))
     )) ||
     !(data.profile === null || isObject(data.profile))
   ) return false
@@ -189,7 +293,12 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
   const weeklyReflections = Array.isArray(data.weeklyReflections) ? data.weeklyReflections : []
   const monthlyReflections = Array.isArray(data.monthlyReflections) ? data.monthlyReflections : []
   const milestones = Array.isArray(data.milestones) ? data.milestones : []
-  if (![...habits, ...completions, ...tasks, ...reflections, ...weeklyReflections, ...monthlyReflections, ...milestones].every(isObject)) return false
+  const companionMemories = Array.isArray(data.companionMemories) ? data.companionMemories : []
+  const companionInteractions = Array.isArray(data.companionInteractions) ? data.companionInteractions : []
+  const companionEvents = Array.isArray(data.companionEvents) ? data.companionEvents : []
+  const companionTutorials = Array.isArray(data.companionTutorials) ? data.companionTutorials : []
+  if (![...habits, ...completions, ...tasks, ...reflections, ...weeklyReflections, ...monthlyReflections, ...milestones,
+    ...companionMemories, ...companionInteractions, ...companionEvents, ...companionTutorials].every(isObject)) return false
 
   if (!habits.every((item) => {
     if (!isObject(item) || !isObject(item.schedule) || !isObject(item.reminder)) return false
@@ -265,8 +374,55 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
     (item.metadata === undefined || isObject(item.metadata)),
   )) return false
 
+  const companionProfile = data.companionProfile
+  if (companionProfile !== undefined && companionProfile !== null) {
+    if (!isObject(companionProfile) || !isObject(companionProfile.appearance) ||
+      !isObject(companionProfile.personalitySettings) || !isObject(companionProfile.interactionSettings) ||
+      !isObject(companionProfile.evolution)) return false
+    const appearance = companionProfile.appearance
+    const personality = companionProfile.personalitySettings
+    const interaction = companionProfile.interactionSettings
+    if (
+      companionProfile.id !== 'local' ||
+      !['fox', 'bunny', 'cat', 'bear', 'panda', 'penguin', 'robot', 'orb', 'cyber-fox', 'raven', 'dragon', 'wanderer'].includes(String(companionProfile.characterId)) ||
+      !isString(companionProfile.name) || companionProfile.name.trim().length === 0 ||
+      !/^#[\da-f]{6}$/i.test(String(appearance.bodyColor)) || !/^#[\da-f]{6}$/i.test(String(appearance.accentColor)) ||
+      !['soft', 'bright', 'focused'].includes(String(appearance.eyeStyle)) ||
+      !['none', 'scarf', 'leaf-pin', 'glasses', 'halo', 'bow'].includes(String(appearance.accessory)) ||
+      !['none', 'garden', 'dusk', 'orbit'].includes(String(appearance.background)) ||
+      !['cheerful', 'calm', 'funny', 'strict', 'wise', 'playful'].includes(String(companionProfile.personalityPreset)) ||
+      !['none', 'occasional', 'frequent'].includes(String(personality.humor)) ||
+      !['subtle', 'balanced', 'expressive'].includes(String(personality.encouragement)) ||
+      (personality.celebration !== undefined && !['subtle', 'balanced', 'expressive'].includes(String(personality.celebration))) ||
+      !['gentle', 'direct', 'strict'].includes(String(personality.reminders)) ||
+      !['short', 'balanced', 'detailed'].includes(String(personality.communication)) ||
+      !['minimal', 'balanced', 'frequent'].includes(String(interaction.frequency)) ||
+      !['enabled', 'muted', 'contextualMessages', 'animationsEnabled', 'memoryEnabled', 'tutorialsEnabled'].every((key) => typeof interaction[key] === 'boolean') ||
+      !['new', 'familiar', 'growing', 'experienced'].includes(String(companionProfile.evolution.stage)) ||
+      companionProfile.evolution.source !== 'future-progression' ||
+      !isTimestamp(companionProfile.createdAt) || !isTimestamp(companionProfile.updatedAt)
+    ) return false
+  }
+  if (!companionEvents.every((item) => isObject(item) && isString(item.id) && isString(item.eventType) &&
+    isObject(item.context) && isTimestamp(item.createdAt) && (item.processedAt === undefined || isTimestamp(item.processedAt)) &&
+    isOptionalString(item.entityId))) return false
+  if (!companionInteractions.every((item) => isObject(item) && isString(item.id) && isString(item.eventId) &&
+    isString(item.message) && ['idle', 'happy', 'excited', 'thinking', 'curious', 'celebrating', 'sleepy', 'sad', 'supportive', 'confused'].includes(String(item.expression)) &&
+    isTimestamp(item.createdAt) && (item.dismissedAt === undefined || isTimestamp(item.dismissedAt)))) return false
+  if (!companionMemories.every((item) => isObject(item) && isString(item.id) &&
+    ['preference', 'habit-context', 'progress', 'interaction'].includes(String(item.category)) &&
+    isString(item.key) && isString(item.value) && isString(item.sourceEventId) &&
+    isOptionalString(item.relatedEntityId) && isTimestamp(item.createdAt) && isTimestamp(item.lastAccessedAt))) return false
+  if (!companionTutorials.every((item) => isObject(item) && isString(item.id) &&
+    isString(item.tutorialId) && ['completed', 'dismissed'].includes(String(item.status)) &&
+    isTimestamp(item.updatedAt))) return false
+
   if (!isUnique(habits) || !isUnique(completions) || !isUnique(tasks) || !isUnique(reflections) ||
-    !isUnique(weeklyReflections) || !isUnique(monthlyReflections) || !isUnique(milestones)) return false
+    !isUnique(weeklyReflections) || !isUnique(monthlyReflections) || !isUnique(milestones) ||
+    !isUnique(companionMemories) || !isUnique(companionInteractions) || !isUnique(companionEvents) ||
+    !isUnique(companionTutorials)) return false
+  const eventIds = new Set(companionEvents.map((item) => (item as Record<string, unknown>).id))
+  if (!companionInteractions.every((item) => eventIds.has((item as Record<string, unknown>).eventId))) return false
   const habitIds = new Set(habits.map((habit) => (habit as Record<string, unknown>).id))
   if (!milestones.every((item) => {
     const milestone = item as Record<string, unknown>

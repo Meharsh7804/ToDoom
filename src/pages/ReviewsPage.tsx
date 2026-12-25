@@ -17,6 +17,8 @@ import {
 } from '../domain/analytics/analytics'
 import type { DailyReflection, MonthlyReflection, WeeklyReflection } from '../domain/habits/types'
 import { usePreviewData } from '../state/preview-data'
+import { CompanionMoment } from '../components/companion/CompanionMoment'
+import { TutorialCallout } from '../components/companion/TutorialCallout'
 
 type ReviewTab = 'weekly' | 'monthly' | 'journal'
 type JournalType = 'daily' | 'weekly' | 'monthly'
@@ -96,7 +98,7 @@ function WeeklyEditor({
   }
 
   return (
-    <Card radius="lg" padding="lg" className="review-editor">
+    <Card radius="lg" padding="lg" className="review-editor" data-tutorial-target="review-editor">
       <div><p className="eyebrow">Optional weekly reflection</p><h2 className="section-title">What did this week teach you?</h2></div>
       <form className="data-form" onSubmit={(event) => void submit(event)}>
         <Field label="What was your biggest win?" value={biggestWin} onChange={setBiggestWin} />
@@ -362,6 +364,8 @@ export function ReviewsPage() {
         <h1 className="page-title">Make meaning from the small steps.</h1>
         <p className="page-head__sub">Private reflections stay on this device. Reviews use your saved habit, task and journal records—nothing is sent to an assistant or analytics service.</p>
       </header>
+      <CompanionMoment mood="supportive" message="Your reflection is yours. I do not read or summarize journal entries." detail="A brief, honest reflection is enough; you can choose one practical next step." companionSize="sm" eventTypes={['WEEKLY_REVIEW_COMPLETED', 'MONTHLY_REVIEW_COMPLETED']} />
+      <TutorialCallout tutorialId="review-basics" />
 
       <ReviewTabs value={tab} onChange={setTab} />
 
@@ -371,7 +375,7 @@ export function ReviewsPage() {
         <section className="section-stack" aria-labelledby="weekly-title">
           <SectionHeader id="weekly-title" eyebrow="Previous seven complete days" title="Your weekly review" description={`${localLabel(weekRange.start, profile?.timezone)} – ${localLabel(weekRange.end, profile?.timezone)} · The current unfinished day is not included.`} />
           <label className="data-field review-period-input"><span>Seven-day period starts</span><input type="date" value={weekStart} max={addCalendarDays(todayKey, -6)} onChange={(event) => setWeekStart(event.target.value ? startOfWeek(event.target.value) : initialWeek.periodStart)} /></label>
-          <div className="analytics-period-summary">
+          <div className="analytics-period-summary" data-tutorial-target="review-summary">
             <span>Habit completions <strong>{weekCompleted}/{weekScheduled}</strong></span>
             <span>Adherence <strong>{weekRate}%</strong></span>
             <span>Tasks <strong>{weekTasks.completed}/{weekTasks.planned}</strong></span>

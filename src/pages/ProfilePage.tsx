@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import {
   Accessibility,
   Bell,
@@ -17,16 +17,9 @@ import { Badge } from '../components/ui/Badge'
 import { Button, ButtonLink } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { FeatureNotice } from '../components/ui/FeatureNotice'
-import { ResponsiveDialog } from '../components/ui/ResponsiveDialog'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { ThemeSelector } from '../components/theme/ThemeSelector'
 import { Companion } from '../components/companion/Companion'
-import {
-  COMPANION_MOODS,
-  COMPANION_MOOD_DESCRIPTIONS,
-  COMPANION_MOOD_LABELS,
-  type CompanionMood,
-} from '../components/companion/moods'
 import { usePreviewData } from '../state/preview-data'
 import { loadLocalData, replaceLocalData, validateSnapshot } from '../persistence/database'
 
@@ -109,7 +102,7 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
       description:
         'A dedicated help centre is not included in this local release.',
       details: [
-        'A short guided tour of habits, growth and rewards',
+        'Replay optional guides for habits, growth and reviews in Companion Studio',
         'Answers to common questions about streaks and milestones',
         'A direct way to send feedback or report a problem',
       ],
@@ -129,80 +122,17 @@ const SETTINGS_ROWS: readonly SettingsRow[] = [
       details: [
         'Habit schedules, one-time tasks and progress are managed locally',
         'React, Vite and TypeScript — zero paid services, no backend',
-        'Fonts are self-hosted (Manrope & Inter); Momo is drawn locally in SVG',
+        'Fonts and companion character artwork are stored locally in the app',
         'IndexedDB stores personal records on this device; theme preference stays in localStorage',
       ],
     },
   },
 ]
 
-interface CompanionSettingsDialogProps {
-  open: boolean
-  onClose: () => void
-  mood: CompanionMood
-  onMoodChange: (mood: CompanionMood) => void
-}
-
-function CompanionSettingsDialog({ open, onClose, mood, onMoodChange }: CompanionSettingsDialogProps) {
-  const groupName = useId()
-  const labelId = useId()
-
-  return (
-    <ResponsiveDialog
-      open={open}
-      onClose={onClose}
-      title="Companion settings"
-      description="Momo is drawn locally from a small SVG — no downloads, no accounts. Pick a mood to preview it live."
-      size="md"
-      footer={
-        <Button variant="primary" onClick={onClose}>
-          Done
-        </Button>
-      }
-    >
-      <div className="companion-settings">
-        <div className="companion-preview">
-          <Companion mood={mood} size="lg" alt={`Momo looking ${COMPANION_MOOD_LABELS[mood].toLowerCase()}`} />
-          <span className="companion-preview__label">{COMPANION_MOOD_LABELS[mood]}</span>
-          <p className="companion-preview__desc">{COMPANION_MOOD_DESCRIPTIONS[mood]}</p>
-        </div>
-
-        <div className="mood-picker" role="radiogroup" aria-labelledby={labelId}>
-          <p id={labelId} className="eyebrow">
-            Preview a mood
-          </p>
-          <div className="mood-picker__grid">
-            {COMPANION_MOODS.map((option) => (
-              <label key={option} className="mood-option" data-checked={mood === option}>
-                <input
-                  type="radio"
-                  name={groupName}
-                  value={option}
-                  checked={mood === option}
-                  onChange={() => onMoodChange(option)}
-                  className="sr-only"
-                />
-                <span>{COMPANION_MOOD_LABELS[option]}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <p className="companion-settings__note">
-          Momo’s artwork is intentionally replaceable: swap the local SVG and keep the same mood names. Choosing an
-          illustrated style is planned for a later phase.
-        </p>
-      </div>
-    </ResponsiveDialog>
-  )
-}
-
 export function ProfilePage() {
-  const [companionOpen, setCompanionOpen] = useState(false)
-  const [mood, setMood] = useState<CompanionMood>('happy')
   const [notice, setNotice] = useState<NoticeContent | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
-  const { profile, setError, refresh } = usePreviewData()
+  const { profile, companionProfile, setError, refresh } = usePreviewData()
   const importInput = useRef<HTMLInputElement>(null)
   const downloadBackup = async () => {
     try {
@@ -281,26 +211,31 @@ export function ProfilePage() {
 
       <Card radius="lg" padding="lg" className="companion-entry">
         <div className="companion-entry__mascot" aria-hidden="true">
-          <Companion mood="happy" size="md" />
+          <Companion
+            mood="happy"
+            size="md"
+            characterId={companionProfile.characterId}
+            appearance={companionProfile.appearance}
+            animated={companionProfile.interactionSettings.animationsEnabled}
+          />
         </div>
         <div className="companion-entry__text">
           <p className="eyebrow">Your companion</p>
           <h2 id="profile-companion-title" className="section-title">
-            Momo keeps you company
+            {companionProfile.name} keeps you company
           </h2>
           <p className="companion-entry__desc">
-            A small local presence with four moods — calm, cheerful, pondering and celebrating. Preview how Momo
-            looks today; choosing an illustrated style arrives in a later phase.
+            Choose a character, shape its personality, manage local memories and set your boundaries in Companion Studio.
           </p>
         </div>
-        <Button
+        <ButtonLink
           variant="soft"
           size="md"
           iconLeft={<Sparkles size={15} />}
-          onClick={() => setCompanionOpen(true)}
+          to="/companion"
         >
-          Companion settings
-        </Button>
+          Open Companion Studio
+        </ButtonLink>
       </Card>
 
       <Card radius="lg" padding="lg" className="card-stack card-stack--tight">
@@ -354,13 +289,6 @@ export function ProfilePage() {
           Your profile, habits, tasks and activity are stored on this device. There is no account, cloud service or network-based assistant.
         </span>
       </p>
-
-      <CompanionSettingsDialog
-        open={companionOpen}
-        onClose={() => setCompanionOpen(false)}
-        mood={mood}
-        onMoodChange={setMood}
-      />
 
       {notice && (
         <FeatureNotice

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { validateSnapshot } from '../src/persistence/database.ts'
+import { createDefaultCompanionProfile } from '../src/domain/companion/types.ts'
 
 const validBackup = {
   version: 1,
@@ -82,6 +83,41 @@ test('backup validator accepts Phase 2 reflections and milestones while retainin
   assert.equal(validateSnapshot(phaseTwoBackup), true)
   assert.equal(validateSnapshot({ ...phaseTwoBackup, monthlyReflections: [{ ...phaseTwoBackup.monthlyReflections[0], month: '2025-13' }] }), false)
   assert.equal(validateSnapshot({ ...phaseTwoBackup, milestones: [{ ...phaseTwoBackup.milestones[0], relatedEntityId: 'missing' }] }), false)
+})
+
+test('backup validator accepts Phase 3 companion data without changing older backup compatibility', () => {
+  const phaseThreeBackup = {
+    ...validBackup,
+    version: 3,
+    weeklyReflections: [],
+    monthlyReflections: [],
+    milestones: [],
+    companionProfile: createDefaultCompanionProfile('2025-06-01T00:00:00.000Z'),
+    companionMemories: [],
+    companionInteractions: [],
+    companionEvents: [],
+    companionTutorials: [],
+  }
+  assert.equal(validateSnapshot(phaseThreeBackup), true)
+  assert.equal(validateSnapshot({ ...phaseThreeBackup, companionProfile: { ...phaseThreeBackup.companionProfile, characterId: 'unknown' } }), false)
+  assert.equal(validateSnapshot({
+    ...phaseThreeBackup,
+    companionMemories: [{
+      id: 'memory:habit:h1',
+      category: 'habit-context',
+      key: 'chosen-habit',
+      value: 'Read two pages',
+      sourceEventId: 'pruned-event',
+      relatedEntityId: 'h1',
+      createdAt: '2025-06-01T12:00:00.000Z',
+      lastAccessedAt: '2025-06-01T12:00:00.000Z',
+    }],
+  }), true)
+  const olderCompanionProfile = createDefaultCompanionProfile('2025-06-01T00:00:00.000Z')
+  delete olderCompanionProfile.personalitySettings.celebration
+  assert.equal(validateSnapshot({ ...phaseThreeBackup, companionProfile: olderCompanionProfile }), true)
+  assert.equal(validateSnapshot({ ...phaseThreeBackup, version: 2 }), true)
+  assert.equal(validateSnapshot(validBackup), true)
 })
 
 test('backup validator rejects malformed records, invalid dates, duplicates and orphan history', () => {

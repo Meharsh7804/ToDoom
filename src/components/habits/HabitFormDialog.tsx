@@ -4,6 +4,7 @@ import { ResponsiveDialog } from '../ui/ResponsiveDialog'
 import { HABIT_CATEGORIES, type Habit, type HabitCategory, type HabitTiming, type TrackingType } from '../../domain/habits/types'
 import type { HabitDraft } from '../../state/preview-data'
 import type { HabitRecommendation } from '../../data/habit-library'
+import { CompanionMoment } from '../companion/CompanionMoment'
 
 const WEEKDAYS = [
   { name: 'S', label: 'Sunday', value: 0 },
@@ -127,6 +128,14 @@ export function HabitFormDialog({
       }
     >
       <form id="habit-form" className="data-form" onSubmit={submit}>
+        <CompanionMoment
+          mood="curious"
+          message="Choose a cue you already notice, then decide the smallest action that counts."
+          detail="A clear trigger helps your new action find a natural place in the day."
+          layout="row"
+          companionSize="sm"
+          eventTypes={[]}
+        />
         <label className="data-field">
           <span>Habit name</span>
           <input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} autoFocus />

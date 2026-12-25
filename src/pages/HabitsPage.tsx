@@ -8,6 +8,8 @@ import { HABIT_LIBRARY, type HabitRecommendation } from '../data/habit-library'
 import { HABIT_CATEGORIES, type Habit, type HabitCategory } from '../domain/habits/types'
 import { addCalendarDays } from '../domain/habits/scheduling'
 import { usePreviewData } from '../state/preview-data'
+import { CompanionMoment } from '../components/companion/CompanionMoment'
+import { TutorialCallout } from '../components/companion/TutorialCallout'
 
 type HabitFilter = 'Active' | 'Paused' | 'Archived'
 
@@ -127,11 +129,13 @@ export function HabitsPage() {
       <header className="page-head page-head--split">
         <div className="page-head__text">
           <p className="eyebrow">Habit studio</p>
-          <h1 className="page-title">Small promises, kept your way.</h1>
+          <h1 className="page-title" data-tutorial-target="habits-intro">Small promises, kept your way.</h1>
           <p className="page-head__sub">Design a clear cue, choose an easy first step, and connect each habit to something that matters to you.</p>
         </div>
-        <Button variant="primary" iconLeft={<Plus size={16} />} onClick={() => openCreate()}>New habit</Button>
+        <Button data-tutorial-target="habit-create" variant="primary" iconLeft={<Plus size={16} />} onClick={() => openCreate()}>New habit</Button>
       </header>
+      <CompanionMoment mood="curious" message="A useful routine starts with a cue and a first step small enough to repeat." detail="Your minimum action is a supportive fallback, not a lower standard." companionSize="sm" eventTypes={['HABIT_CREATED', 'HABIT_COMPLETED', 'HABIT_UNDONE', 'HABIT_MISSED', 'HABIT_RESUMED', 'HABIT_STREAK_MILESTONE', 'HABIT_TARGET_CHANGED']} />
+      <TutorialCallout tutorialId="habit-basics" />
 
       <div className="habits-toolbar">
         <label className="habit-search">

@@ -2,10 +2,10 @@
 
 **Become someone you’re proud of.**
 
-ToDoom is a mobile-first personal growth app. Phase 2 extends the Phase 0 design system and
-Phase 1 local-first habit and task workflows with private growth analytics, weekly and monthly
-reviews, and a reflection journal. There is no account, backend, paid API, cloud analytics service,
-or third-party runtime asset request.
+ToDoom is a mobile-first personal growth app. Phase 3 extends the Phase 0 design system and
+Phase 1–2 local-first habit, task, growth, and reflection workflows with a customizable personal
+companion. There is no account, backend, paid API, cloud analytics service, or third-party runtime
+asset request.
 
 ## Quick start
 
@@ -45,8 +45,11 @@ Routes use `BrowserRouter`; static hosting must rewrite unknown paths to `index.
   filters, trend summaries, descriptive insights and milestones use only local activity.
 - **Reviews (`/reviews`)** — review the previous seven complete days or a completed month, save
   private structured reflections, search and filter the journal, and export a local review report.
+- **Companion Studio (`/companion`)** — select from 12 locally illustrated characters, customize
+  appearance and name, tune one of six personalities, manage local memories and message settings,
+  and replay optional screen-specific guides.
 - **Profile (`/profile`)** — keep the four-theme Phase 0 selector, edit onboarding preferences,
-  choose a companion mood, and export/import a JSON data backup.
+  open Companion Studio, and export/import a JSON data backup.
 
 Habits and tasks are separate records. A habit has identity/goal, trigger, stack, minimum/target
 action, two-minute starter, tracking mode, cadence, timezone-aware dates, optional reminder
@@ -57,12 +60,12 @@ scheduled in this release.
 ## Local data and privacy
 
 Structured data uses browser **IndexedDB** stores for profile, habits, habit completions, tasks,
-daily reflections, weekly and monthly reflections, and milestones. The version 2 schema adds the
-review and milestone stores while retaining the existing Phase 1 stores. The existing theme choice
-remains a small `localStorage` preference. No data is sent to a server. Export creates a versioned
-JSON snapshot; import validates record shapes, dates, identifiers, references and timezone before
-asking for confirmation and replacing local data transactionally. Version 1 backups remain
-supported. Clearing site data removes the local records.
+daily/weekly/monthly reflections, milestones, and companion profile, memory, interaction, event and
+tutorial records. The version 3 schema adds companion stores without replacing existing records.
+The existing theme choice and last-visit timestamp remain small `localStorage` preferences. No
+data is sent to a server. Export creates a versioned JSON snapshot; import validates record shapes,
+dates, identifiers, references and timezone before asking for confirmation and replacing local data
+transactionally. Version 1 and 2 backups remain supported. Clearing site data removes local records.
 
 Habit dates are `YYYY-MM-DD` calendar dates evaluated in the profile timezone. Daily, weekday and
 custom weekday schedules only expect their selected days. An uncompleted scheduled date becomes
@@ -75,9 +78,12 @@ Future dates are excluded; skipped and partial occurrences are reported separate
 use the previous seven complete days, and monthly reviews use completed calendar months. Insights
 are deterministic descriptions of saved records, not claims about causation.
 
-The four Phase 0 themes, responsive mobile dock/tablet rail/desktop sidebar, existing UI primitives,
-and local SVG companion are retained. New surfaces use semantic theme tokens and the existing
-responsive dialog patterns. No dependency was added for Phase 2.
+The four Phase 0 themes, responsive mobile dock/tablet rail/desktop sidebar and existing UI
+primitives are retained. Companion responses are deterministic and based only on in-app events;
+the character is locally authored SVG/CSS artwork, and the system does not connect to an AI service.
+Memory is limited to selected routine context and real progress milestones; journal text is not
+collected or analyzed. Companion messages, memory collection, animations and guides can be managed
+in Studio. No dependency was added for Phase 3.
 
 ## Verification
 
@@ -92,9 +98,8 @@ npm run build
 Tests cover daily/weekday/custom scheduling, future and paused dates, completed/partial/skipped
 states, streak continuity and breaks, timezone boundaries, period ranges, adherence, life-area and
 task summaries, insights, milestone IDs, and valid/invalid version 1 and version 2 backup shapes.
-Browser smoke checks covered onboarding, adding a recommendation, completing a habit and task,
-refresh persistence, real calendar history, populated Growth metrics, and saving weekly and daily
-journal reflections.
+Companion tests cover character/preset defaults, stable event IDs, personality response changes,
+frequency and mute controls, supported memory retrieval, journal privacy, and version 3 backups.
 
 ## Known limitations
 
@@ -105,13 +110,16 @@ journal reflections.
 - Browser notifications/reminders, cross-device accounts, language translation, profile photos,
   and reward progression are not implemented.
 - The Rewards screen remains the Phase 0 illustrative preview. No reward economy is active.
-- The companion uses local, prewritten responses; it does not call an LLM or observe activity
-  outside the application.
+- The companion uses deterministic templates and does not call an LLM or observe activity outside
+  the application. Character art is a polished local placeholder system rather than a set of
+  professionally illustrated assets.
+- Tutorials currently cover the first visit to Habits, Growth and Reviews. They are optional and
+  can be replayed in Companion Studio.
 - Growth insights are descriptive, not medical advice or promises of outcomes.
 - Analytics enumeration is bounded to 3,660 calendar days per calculation; older custom ranges
   are not fully represented.
-- The IndexedDB v1-to-v2 upgrade and responsive/theme combinations have not been exhaustively
-  browser-tested; the test suite validates version 1 backup compatibility, not an existing
+- The additive IndexedDB v2-to-v3 upgrade and all responsive/theme combinations have not been
+  exhaustively browser-tested; automated tests validate backup compatibility, not an existing
   browser database migration.
 
 ## Design-system documentation

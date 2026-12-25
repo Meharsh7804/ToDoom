@@ -34,6 +34,120 @@
   overflow: visible;
 }
 
+.companion__environment-glow {
+  fill: var(--color-surface-raised);
+  opacity: 0.62;
+}
+
+.companion__environment-mark,
+.companion__orbit {
+  fill: none;
+  stroke: var(--companion-accent, var(--companion-leaf));
+  stroke-width: 2;
+  opacity: 0.6;
+}
+
+.companion__moon {
+  fill: var(--companion-spark);
+  opacity: 0.8;
+}
+
+.companion__body {
+  transition: fill 220ms ease;
+}
+
+.companion__ears .companion__ear,
+.companion__horn {
+  fill: var(--companion-body);
+  stroke: var(--companion-body-shade);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.companion__ear-inner {
+  fill: var(--companion-blush);
+  opacity: 0.75;
+}
+
+.companion__feather {
+  fill: var(--companion-accent, var(--companion-body-shade));
+  stroke: var(--companion-body-shade);
+  stroke-width: 2;
+}
+
+.companion__antenna path,
+.companion__antenna circle {
+  fill: var(--companion-accent, var(--companion-body-shade));
+  stroke: var(--companion-body-shade);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.companion__orb-ring,
+.companion__halo {
+  fill: none;
+  stroke: var(--companion-accent, var(--companion-spark));
+  stroke-width: 3;
+}
+
+.companion__star {
+  fill: var(--companion-accent, var(--companion-spark));
+}
+
+.companion__panda-patches {
+  fill: var(--companion-face);
+}
+
+.companion__penguin-face {
+  fill: var(--color-surface-raised);
+  opacity: 0.92;
+}
+
+.companion__scarf {
+  fill: var(--companion-accent, var(--companion-leaf));
+  stroke: var(--color-surface);
+  stroke-width: 1;
+}
+
+.companion__leaf-pin,
+.companion__bow {
+  fill: var(--companion-accent, var(--companion-leaf));
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
+.companion__glasses {
+  fill: none;
+  stroke: var(--companion-face);
+  stroke-width: 2.5;
+}
+
+.companion[data-character='robot'] .companion__body {
+  stroke: var(--companion-accent, var(--companion-body-shade));
+  stroke-width: 3;
+}
+
+.companion[data-character='orb'] .companion__belly {
+  opacity: 0.18;
+}
+
+.companion[data-character='panda'] .companion__body {
+  stroke: var(--companion-body-shade);
+  stroke-width: 1.5;
+}
+
+.companion[data-eye-style='bright'] .companion__eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1.12);
+}
+
+.companion[data-eye-style='focused'] .companion__eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(0.82);
+}
+
 .companion__body {
   fill: var(--companion-body);
 }
@@ -184,6 +298,44 @@
   transform: scale(1);
 }
 
+.companion[data-mood='excited'] .companion__character,
+.companion[data-mood='happy'] .companion__character {
+  animation-duration: 3.8s;
+}
+
+.companion[data-mood='excited'] .companion__sparks {
+  opacity: 0.9;
+  transform: scale(1);
+}
+
+.companion[data-mood='excited'] .companion__arm--left {
+  transform: rotate(25deg);
+}
+
+.companion[data-mood='excited'] .companion__arm--right {
+  transform: rotate(-25deg);
+}
+
+.companion[data-mood='curious'] .companion__character {
+  transform: rotate(-2deg);
+}
+
+.companion[data-mood='sleepy'] .companion__character {
+  animation-duration: 8s;
+}
+
+.companion[data-mood='sad'] .companion__blush {
+  opacity: 0.24;
+}
+
+.companion[data-mood='supportive'] .companion__arm--left {
+  transform: rotate(-12deg);
+}
+
+.companion[data-mood='supportive'] .companion__arm--right {
+  transform: rotate(12deg);
+}
+
 .companion__eyes--idle {
   transform-box: fill-box;
   transform-origin: center;
@@ -204,6 +356,11 @@
 
 .companion[data-mood='thinking'] .companion__think-cloud {
   opacity: 1;
+  transform: none;
+}
+
+.companion[data-mood='confused'] .companion__think-cloud {
+  opacity: 0.78;
   transform: none;
 }
 
@@ -297,6 +454,15 @@
 .companion[data-animated='false'] *,
 .companion[data-animated='false'] {
   animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion *,
+  .companion {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes companion-float {
@@ -776,4 +942,60 @@
   font-size: var(--text-micro);
   line-height: 1.5;
   color: var(--color-text-subtle);
+}
+
+.tutorial-callout {
+  display: grid;
+  gap: var(--space-3);
+  border-color: var(--color-primary-border);
+  background: var(--color-surface-raised);
+}
+
+.tutorial-callout__top,
+.tutorial-callout__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tutorial-callout__top h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-section);
+}
+
+.tutorial-callout > p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-normal);
+}
+
+.tutorial-callout__dismiss {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+}
+
+.tutorial-callout__actions {
+  justify-content: flex-end;
+}
+
+[data-tutorial-highlight='true'] {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+  scroll-margin-block: var(--space-6);
+}
+
+@media (max-width: 480px) {
+  .tutorial-callout__actions {
+    justify-content: space-between;
+  }
 }

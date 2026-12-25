@@ -26,6 +26,7 @@ export function RewardsPage() {
 
       <CompanionMoment
         className="rewards-companion"
+        eventTypes={['HABIT_STREAK_MILESTONE', 'PERSONAL_RECORD_ACHIEVED', 'DAILY_PLAN_COMPLETED']}
         mood={REWARDS_MOMENT.mood}
         message={REWARDS_MOMENT.message}
         detail={REWARDS_MOMENT.detail}

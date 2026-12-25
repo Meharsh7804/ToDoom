@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { getCompanionPanel } from '../data/companion'
 import { FloatingDock } from '../components/navigation/FloatingDock'
@@ -19,8 +19,9 @@ import { addCalendarDays, isHabitScheduledOn } from '../domain/habits/scheduling
  */
 export function AppShell() {
   const location = useLocation()
-  const { error, setError, profile, habits, todayTasks, completions, todayKey } = usePreviewData()
+  const { error, setError, profile, habits, todayTasks, completions, todayKey, ready, emitCompanionEvent } = usePreviewData()
   const [themeDialogOpen, setThemeDialogOpen] = useState(false)
+  const openedPlanDate = useRef<string | null>(null)
   const basePanel = getCompanionPanel(location.pathname)
   const completedToday = completions.filter((item) => item.scheduledDate === todayKey && item.status === 'completed').length
   const scheduledToday = habits.filter((habit) => isHabitScheduledOn(habit, todayKey, profile?.timezone)).length
@@ -49,6 +50,16 @@ export function AppShell() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }, [location.pathname])
+
+  useEffect(() => {
+    if (!ready || location.pathname !== '/home' || openedPlanDate.current === todayKey) return
+    openedPlanDate.current = todayKey
+    void emitCompanionEvent({
+      eventType: 'DAILY_PLAN_OPENED',
+      entityId: todayKey,
+      dedupeKey: `daily-plan-open:${todayKey}`,
+    })
+  }, [ready, location.pathname, todayKey, emitCompanionEvent])
 
   return (
     <div className="app-shell" data-panel={panelConfig ? 'true' : 'false'}>

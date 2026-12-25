@@ -1,12 +1,21 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
+  clearCompanionHistory as clearCompanionHistoryRecords,
+  clearCompanionMemories as clearCompanionMemoryRecords,
   deleteRecord,
   loadLocalData,
+  saveCompanionActivity,
   saveRecord,
   saveRecords,
 } from '../persistence/database'
-import { isHabitScheduledOn, localDateKey } from '../domain/habits/scheduling'
-import { detectMilestones } from '../domain/analytics/analytics'
+import { addCalendarDays, calculateStreak, isHabitScheduledOn, localDateKey } from '../domain/habits/scheduling'
+import { calculateHabitAdherence, detectMilestones } from '../domain/analytics/analytics'
+import {
+  createCompanionEvent,
+  createCompanionInteraction,
+  createMemoryForEvent,
+} from '../domain/companion/engine'
+import { createDefaultCompanionProfile } from '../domain/companion/types'
 import type {
   DailyReflection,
   Habit,
@@ -17,6 +26,14 @@ import type {
   UserProfile,
   WeeklyReflection,
 } from '../domain/habits/types'
+import type {
+  CompanionEvent,
+  CompanionEventDraft,
+  CompanionInteraction,
+  CompanionMemory,
+  CompanionProfile,
+  CompanionTutorialRecord,
+} from '../domain/companion/types'
 import type {
   MonthlyReflectionDraft,
   PreviewDataValue,
@@ -36,9 +53,46 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
   const [monthlyReflections, setMonthlyReflections] = useState<MonthlyReflection[]>([])
   const [milestones, setMilestones] = useState<PersonalMilestone[]>([])
   const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [companionProfile, setCompanionProfile] = useState<CompanionProfile>(() => createDefaultCompanionProfile())
+  const [companionMemories, setCompanionMemories] = useState<CompanionMemory[]>([])
+  const [companionInteractions, setCompanionInteractions] = useState<CompanionInteraction[]>([])
+  const [companionEvents, setCompanionEvents] = useState<CompanionEvent[]>([])
+  const [companionTutorials, setCompanionTutorials] = useState<CompanionTutorialRecord[]>([])
   const [ready, setReady] = useState(false)
   const [error, setErrorState] = useState<string | null>(null)
   const [clock, setClock] = useState(() => new Date())
+  const companionStartupChecked = useRef(false)
+
+  const emitCompanionEvent = useCallback(async (draft: CompanionEventDraft) => {
+    if (!companionProfile.interactionSettings.enabled) return
+    const baseEvent = createCompanionEvent(draft)
+    const localHour = Number(new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hour12: false,
+      timeZone: profile?.timezone,
+    }).format(new Date(baseEvent.createdAt)))
+    const timeOfDay = localHour < 12 ? 'morning'
+      : localHour < 17 ? 'afternoon'
+        : localHour < 21 ? 'evening'
+          : 'night'
+    const event = {
+      ...baseEvent,
+      context: { ...baseEvent.context, timeOfDay: baseEvent.context.timeOfDay ?? timeOfDay },
+    }
+    if (companionEvents.some((item) => item.id === event.id)) return
+    const memory = companionProfile.interactionSettings.memoryEnabled ? createMemoryForEvent(event) : null
+    const interaction = createCompanionInteraction(event, companionProfile, companionMemories, companionInteractions)
+    const processed = { ...event, processedAt: nowIso() }
+    try {
+      await saveCompanionActivity(processed, interaction, memory)
+    } catch (cause) {
+      setErrorState(`Your change was saved, but companion history could not be updated: ${cause instanceof Error ? cause.message : 'local storage failed.'}`)
+      return
+    }
+    setCompanionEvents((previous) => [processed, ...previous.filter((item) => item.id !== event.id)].slice(0, 250))
+    if (memory) setCompanionMemories((previous) => [memory, ...previous.filter((item) => item.id !== memory.id)])
+    if (interaction) setCompanionInteractions((previous) => [interaction, ...previous.filter((item) => item.id !== interaction.id)].slice(0, 100))
+  }, [companionEvents, companionInteractions, companionMemories, companionProfile, profile?.timezone])
 
   useEffect(() => {
     const updateClock = () => setClock(new Date())
@@ -73,7 +127,17 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     return merged
   }, [])
 
+  const ensureCompanionProfile = useCallback(async (
+    data: Awaited<ReturnType<typeof loadLocalData>>,
+  ): Promise<CompanionProfile> => {
+    if (data.companionProfile) return data.companionProfile
+    const companion = createDefaultCompanionProfile()
+    await saveRecord('companionProfiles', companion)
+    return companion
+  }, [])
+
   const applySnapshot = useCallback(async (data: Awaited<ReturnType<typeof loadLocalData>>) => {
+    const companion = await ensureCompanionProfile(data)
     const storedMilestones = await synchronizeMilestones(
       data.habits,
       data.completions,
@@ -88,7 +152,12 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     setMonthlyReflections(data.monthlyReflections ?? [])
     setMilestones(storedMilestones)
     setProfile(data.profile)
-  }, [synchronizeMilestones])
+    setCompanionProfile(companion)
+    setCompanionMemories(data.companionMemories ?? [])
+    setCompanionInteractions(data.companionInteractions ?? [])
+    setCompanionEvents(data.companionEvents ?? [])
+    setCompanionTutorials(data.companionTutorials ?? [])
+  }, [ensureCompanionProfile, synchronizeMilestones])
 
   const refresh = useCallback(async () => {
     await applySnapshot(await loadLocalData())
@@ -98,6 +167,7 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     let active = true
     loadLocalData()
       .then(async (data) => {
+        const companion = await ensureCompanionProfile(data)
         const storedMilestones = await synchronizeMilestones(
           data.habits,
           data.completions,
@@ -113,6 +183,11 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
         setMonthlyReflections(data.monthlyReflections ?? [])
         setMilestones(storedMilestones)
         setProfile(data.profile)
+        setCompanionProfile(companion)
+        setCompanionMemories(data.companionMemories ?? [])
+        setCompanionInteractions(data.companionInteractions ?? [])
+        setCompanionEvents(data.companionEvents ?? [])
+        setCompanionTutorials(data.companionTutorials ?? [])
       })
       .catch((cause: unknown) => {
         if (active) setErrorState(cause instanceof Error ? cause.message : 'Could not load your local data.')
@@ -123,9 +198,64 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [synchronizeMilestones])
+  }, [ensureCompanionProfile, synchronizeMilestones])
 
   const todayKey = localDateKey(clock, profile?.timezone)
+  useEffect(() => {
+    if (!ready || companionStartupChecked.current) return
+    companionStartupChecked.current = true
+    const now = new Date()
+    const seenKey = 'todoom-companion-last-seen'
+    try {
+      const lastSeen = window.localStorage.getItem(seenKey)
+      window.localStorage.setItem(seenKey, now.toISOString())
+      if (lastSeen && Number.isFinite(Date.parse(lastSeen)) && now.getTime() - Date.parse(lastSeen) >= 24 * 60 * 60 * 1000) {
+        void emitCompanionEvent({
+          eventType: 'USER_RETURNED',
+          entityId: 'local',
+          dedupeKey: `return:${todayKey}`,
+          createdAt: now.toISOString(),
+        })
+      }
+    } catch (cause) {
+      setErrorState(`Could not save the companion’s last-visit preference: ${cause instanceof Error ? cause.message : 'browser storage is unavailable.'}`)
+    }
+
+    const previousDate = addCalendarDays(todayKey, -1)
+    for (const habit of habits) {
+      if (!isHabitScheduledOn(habit, previousDate, profile?.timezone)) continue
+      const existing = completions.find((item) => item.habitId === habit.id && item.scheduledDate === previousDate)
+      if (existing) continue
+      void emitCompanionEvent({
+        eventType: 'HABIT_MISSED',
+        entityId: habit.id,
+        dedupeKey: `missed:${habit.id}:${previousDate}`,
+        createdAt: now.toISOString(),
+        context: { habitName: habit.name, habitCategory: habit.category },
+      })
+    }
+  }, [ready, todayKey, habits, completions, profile?.timezone, emitCompanionEvent])
+
+  const maybeCelebrateDailyPlan = useCallback(async (
+    currentCompletions: HabitCompletion[],
+    currentTasks: Task[],
+  ) => {
+    const scheduled = habits.filter((habit) => isHabitScheduledOn(habit, todayKey, profile?.timezone))
+    const plannedTasks = currentTasks.filter((task) => task.dueDate === todayKey)
+    if (!scheduled.length && !plannedTasks.length) return
+    const habitsDone = scheduled.every((habit) => currentCompletions.some((record) =>
+      record.habitId === habit.id && record.scheduledDate === todayKey && record.status === 'completed',
+    ))
+    if (habitsDone && plannedTasks.every((task) => task.status === 'completed')) {
+      await emitCompanionEvent({
+        eventType: 'DAILY_PLAN_COMPLETED',
+        entityId: todayKey,
+        dedupeKey: `daily-plan:${todayKey}`,
+        context: { completedCount: scheduled.length + plannedTasks.length },
+      })
+    }
+  }, [emitCompanionEvent, habits, profile?.timezone, todayKey])
+
   const saveProfile = useCallback<PreviewDataValue['saveProfile']>(async (values) => {
     const current = await loadLocalData()
     const timestamp = nowIso()
@@ -138,7 +268,81 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     await saveRecord('profile', next)
     setProfile(next)
     setErrorState(null)
+    if (!current.profile?.onboardingCompletedAt && next.onboardingCompletedAt) {
+      await emitCompanionEvent({
+        eventType: 'USER_ONBOARDED',
+        entityId: next.id,
+        createdAt: timestamp,
+      })
+    }
+  }, [emitCompanionEvent])
+
+  const updateCompanionProfile = useCallback<PreviewDataValue['updateCompanionProfile']>(async (draft) => {
+    const timestamp = nowIso()
+    const next: CompanionProfile = {
+      ...draft,
+      id: 'local',
+      createdAt: companionProfile.createdAt,
+      updatedAt: timestamp,
+    }
+    await saveRecord('companionProfiles', next)
+    setCompanionProfile(next)
+    await emitCompanionEvent({ eventType: 'COMPANION_PROFILE_UPDATED', entityId: 'local', createdAt: timestamp })
+    setErrorState(null)
+  }, [companionProfile.createdAt, emitCompanionEvent])
+
+  const resetCompanion = useCallback<PreviewDataValue['resetCompanion']>(async () => {
+    const defaults = createDefaultCompanionProfile(nowIso())
+    const next = { ...defaults, createdAt: companionProfile.createdAt }
+    await saveRecord('companionProfiles', next)
+    setCompanionProfile(next)
+    setErrorState(null)
+  }, [companionProfile.createdAt])
+
+  const dismissCompanionInteraction = useCallback<PreviewDataValue['dismissCompanionInteraction']>(async (id) => {
+    const existing = companionInteractions.find((item) => item.id === id)
+    if (!existing || existing.dismissedAt) return
+    const next = { ...existing, dismissedAt: nowIso() }
+    await saveRecord('companionInteractions', next)
+    setCompanionInteractions((previous) => previous.map((item) => item.id === id ? next : item))
+  }, [companionInteractions])
+
+  const deleteCompanionMemory = useCallback<PreviewDataValue['deleteCompanionMemory']>(async (id) => {
+    await deleteRecord('companionMemories', id)
+    setCompanionMemories((previous) => previous.filter((item) => item.id !== id))
   }, [])
+
+  const clearCompanionMemory = useCallback<PreviewDataValue['clearCompanionMemory']>(async () => {
+    await clearCompanionMemoryRecords()
+    setCompanionMemories([])
+  }, [])
+
+  const clearCompanionHistory = useCallback<PreviewDataValue['clearCompanionHistory']>(async () => {
+    await clearCompanionHistoryRecords()
+    setCompanionEvents([])
+    setCompanionInteractions([])
+  }, [])
+
+  const saveCompanionTutorial = useCallback<PreviewDataValue['saveCompanionTutorial']>(async (tutorialId, status) => {
+    const next: CompanionTutorialRecord = {
+      id: tutorialId,
+      tutorialId,
+      status,
+      updatedAt: nowIso(),
+    }
+    await saveRecord('companionTutorials', next)
+    setCompanionTutorials((previous) => [next, ...previous.filter((item) => item.tutorialId !== tutorialId)])
+  }, [])
+
+  const deleteCompanionTutorial = useCallback<PreviewDataValue['deleteCompanionTutorial']>(async (tutorialId) => {
+    await deleteRecord('companionTutorials', tutorialId)
+    setCompanionTutorials((previous) => previous.filter((item) => item.tutorialId !== tutorialId))
+  }, [])
+
+  const resetCompanionTutorials = useCallback<PreviewDataValue['resetCompanionTutorials']>(async () => {
+    await Promise.all(companionTutorials.map((item) => deleteRecord('companionTutorials', item.id)))
+    setCompanionTutorials([])
+  }, [companionTutorials])
 
   const saveReflection = useCallback<PreviewDataValue['saveReflection']>(async (draft: ReflectionDraft, date) => {
     const existing = reflections.find((item) => item.date === date)
@@ -152,7 +356,15 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     await saveRecord('reflections', next)
     setReflections((previous) => existing ? previous.map((item) => item.id === existing.id ? next : item) : [...previous, next])
     setErrorState(null)
-  }, [reflections])
+    if (!existing) {
+      await emitCompanionEvent({
+        eventType: 'JOURNAL_ENTRY_CREATED',
+        entityId: date,
+        dedupeKey: `journal:${date}`,
+        createdAt: next.createdAt,
+      })
+    }
+  }, [emitCompanionEvent, reflections])
 
   const saveWeeklyReflection = useCallback<PreviewDataValue['saveWeeklyReflection']>(async (draft: WeeklyReflectionDraft) => {
     const existing = weeklyReflections.find((item) => item.periodStart === draft.periodStart && item.periodEnd === draft.periodEnd)
@@ -168,7 +380,55 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       ? previous.map((item) => item.id === existing.id ? next : item)
       : [...previous, next])
     setErrorState(null)
-  }, [weeklyReflections])
+    if (!existing) {
+      await emitCompanionEvent({
+        eventType: 'WEEKLY_REVIEW_COMPLETED',
+        entityId: draft.periodStart,
+        dedupeKey: `weekly-review:${draft.periodStart}:${draft.periodEnd}`,
+        createdAt: timestamp,
+      })
+      const daysInPeriod = Math.round(
+        (Date.parse(`${draft.periodEnd}T00:00:00Z`) - Date.parse(`${draft.periodStart}T00:00:00Z`)) / 86_400_000,
+      ) + 1
+      const previousRange = {
+        start: addCalendarDays(draft.periodStart, -daysInPeriod),
+        end: addCalendarDays(draft.periodEnd, -daysInPeriod),
+      }
+      const currentStats = calculateHabitAdherence(
+        habits,
+        completions,
+        { start: draft.periodStart, end: draft.periodEnd },
+        todayKey,
+        profile?.timezone,
+      )
+      const previousStats = calculateHabitAdherence(
+        habits,
+        completions,
+        previousRange,
+        todayKey,
+        profile?.timezone,
+      )
+      const currentScheduled = currentStats.reduce((sum, item) => sum + item.scheduled, 0)
+      const previousScheduled = previousStats.reduce((sum, item) => sum + item.scheduled, 0)
+      if (currentScheduled > 0 && previousScheduled > 0) {
+        const currentConsistency = Math.round(
+          currentStats.reduce((sum, item) => sum + item.completed, 0) / currentScheduled * 100,
+        )
+        const previousConsistency = Math.round(
+          previousStats.reduce((sum, item) => sum + item.completed, 0) / previousScheduled * 100,
+        )
+        if (currentConsistency !== previousConsistency) {
+          await emitCompanionEvent({
+            eventType: currentConsistency > previousConsistency ? 'CONSISTENCY_IMPROVED' : 'CONSISTENCY_DECLINED',
+            entityId: draft.periodStart,
+            dedupeKey: `consistency:${draft.periodStart}:${draft.periodEnd}`,
+            createdAt: timestamp,
+            context: { currentConsistency, previousConsistency },
+          })
+        }
+      }
+    }
+  }, [emitCompanionEvent, weeklyReflections, habits, completions, todayKey, profile?.timezone])
 
   const saveMonthlyReflection = useCallback<PreviewDataValue['saveMonthlyReflection']>(async (draft: MonthlyReflectionDraft) => {
     const existing = monthlyReflections.find((item) => item.month === draft.month)
@@ -184,7 +444,15 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       ? previous.map((item) => item.id === existing.id ? next : item)
       : [...previous, next])
     setErrorState(null)
-  }, [monthlyReflections])
+    if (!existing) {
+      await emitCompanionEvent({
+        eventType: 'MONTHLY_REVIEW_COMPLETED',
+        entityId: draft.month,
+        dedupeKey: `monthly-review:${draft.month}`,
+        createdAt: timestamp,
+      })
+    }
+  }, [emitCompanionEvent, monthlyReflections])
 
   const deleteReflection = useCallback<PreviewDataValue['deleteReflection']>(async (type, id) => {
     const store = type === 'daily' ? 'reflections' : type === 'weekly' ? 'weeklyReflections' : 'monthlyReflections'
@@ -213,8 +481,40 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     const updatedMilestones = await synchronizeMilestones(updatedHabits, completions, milestones, profile?.timezone)
     setMilestones(updatedMilestones)
     setErrorState(null)
+    if (!existing) {
+      await emitCompanionEvent({
+        eventType: 'HABIT_CREATED',
+        entityId: next.id,
+        createdAt: timestamp,
+        context: {
+          habitName: next.name,
+          habitCategory: next.category,
+          minimumAction: next.minimumAction,
+          targetAction: next.targetAction,
+          goal: next.identityGoal,
+        },
+      })
+    } else if (existing.status === 'paused' && next.status === 'active') {
+      await emitCompanionEvent({
+        eventType: 'HABIT_RESUMED',
+        entityId: next.id,
+        createdAt: timestamp,
+        context: { habitName: next.name, habitCategory: next.category },
+      })
+    } else if (
+      existing.minimumAction !== next.minimumAction ||
+      existing.targetAction !== next.targetAction ||
+      existing.targetValue !== next.targetValue
+    ) {
+      await emitCompanionEvent({
+        eventType: 'HABIT_TARGET_CHANGED',
+        entityId: next.id,
+        createdAt: timestamp,
+        context: { habitName: next.name, minimumAction: next.minimumAction, targetAction: next.targetAction },
+      })
+    }
     return next.id
-  }, [habits, completions, milestones, profile?.timezone, synchronizeMilestones])
+  }, [habits, completions, milestones, profile?.timezone, synchronizeMilestones, emitCompanionEvent])
 
   const archiveHabit = useCallback<PreviewDataValue['archiveHabit']>(async (id) => {
     const habit = habits.find((item) => item.id === id)
@@ -245,7 +545,49 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     const updatedMilestones = await synchronizeMilestones(habits, updatedCompletions, milestones, profile?.timezone)
     setMilestones(updatedMilestones)
     setErrorState(null)
-  }, [completions, habits, milestones, profile?.timezone, synchronizeMilestones, todayKey])
+    const newMilestones = updatedMilestones.filter((item) => !milestones.some((known) => known.id === item.id))
+    for (const milestone of newMilestones) {
+      await emitCompanionEvent({
+        eventType: 'PERSONAL_RECORD_ACHIEVED',
+        entityId: milestone.relatedEntityId ?? milestone.id,
+        dedupeKey: `record:${milestone.id}`,
+        createdAt: milestone.achievedAt,
+        context: { goal: milestone.title },
+      })
+    }
+    const habit = habits.find((item) => item.id === id)
+    if (status === 'completed' && existing?.status !== 'completed') {
+      const streak = habit ? calculateStreak(habit, updatedCompletions, todayKey, profile?.timezone) : 0
+      await emitCompanionEvent({
+        eventType: 'HABIT_COMPLETED',
+        entityId: id,
+        createdAt: next.completedAt,
+        context: {
+          habitName: habit?.name,
+          habitCategory: habit?.category,
+          completedCount: updatedCompletions.filter((item) => item.status === 'completed').length,
+          streak,
+        },
+      })
+      if ([3, 7, 14, 30].includes(streak)) {
+        await emitCompanionEvent({
+          eventType: 'HABIT_STREAK_MILESTONE',
+          entityId: id,
+          dedupeKey: `streak:${id}:${streak}`,
+          createdAt: next.completedAt,
+          context: { habitName: habit?.name, streak },
+        })
+      }
+    } else if ((existing?.status === 'completed' || existing?.status === 'partial') && status !== existing.status) {
+      await emitCompanionEvent({
+        eventType: 'HABIT_UNDONE',
+        entityId: id,
+        createdAt: next.completedAt,
+        context: { habitName: habit?.name },
+      })
+    }
+    await maybeCelebrateDailyPlan(updatedCompletions, tasks)
+  }, [completions, habits, milestones, profile?.timezone, synchronizeMilestones, todayKey, emitCompanionEvent, maybeCelebrateDailyPlan, tasks])
 
   const undoHabit = useCallback<PreviewDataValue['undoHabit']>(async (id) => {
     const record = completions.find((item) => item.habitId === id && item.scheduledDate === todayKey)
@@ -256,7 +598,15 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     const updatedMilestones = await synchronizeMilestones(habits, updatedCompletions, milestones, profile?.timezone)
     setMilestones(updatedMilestones)
     setErrorState(null)
-  }, [completions, habits, milestones, profile?.timezone, synchronizeMilestones, todayKey])
+    if (record.status === 'completed' || record.status === 'partial') {
+      await emitCompanionEvent({
+        eventType: 'HABIT_UNDONE',
+        entityId: id,
+        createdAt: nowIso(),
+        context: { habitName: habits.find((habit) => habit.id === id)?.name },
+      })
+    }
+  }, [completions, habits, milestones, profile?.timezone, synchronizeMilestones, todayKey, emitCompanionEvent])
 
   const toggleHabit = useCallback<PreviewDataValue['toggleHabit']>(async (id) => {
     const record = completions.find((item) => item.habitId === id && item.scheduledDate === todayKey)
@@ -290,8 +640,23 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     await saveRecord('tasks', next)
     setTasks((previous) => existing ? previous.map((task) => task.id === next.id ? next : task) : [...previous, next])
     setErrorState(null)
+    if (!existing) {
+      await emitCompanionEvent({
+        eventType: 'TASK_CREATED',
+        entityId: next.id,
+        createdAt: timestamp,
+        context: { taskTitle: next.title, taskPriority: next.priority },
+      })
+    } else if (existing.dueDate !== next.dueDate || existing.scheduledTime !== next.scheduledTime) {
+      await emitCompanionEvent({
+        eventType: next.dueDate > existing.dueDate ? 'TASK_POSTPONED' : 'TASK_RESCHEDULED',
+        entityId: next.id,
+        createdAt: timestamp,
+        context: { taskTitle: next.title, taskPriority: next.priority },
+      })
+    }
     return next.id
-  }, [tasks])
+  }, [tasks, emitCompanionEvent])
 
   const toggleTask = useCallback<PreviewDataValue['toggleTask']>(async (id) => {
     const task = tasks.find((item) => item.id === id)
@@ -301,7 +666,17 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     await saveRecord('tasks', updated)
     setTasks((previous) => previous.map((item) => item.id === id ? updated : item))
     setErrorState(null)
-  }, [tasks])
+    if (completed) {
+      await emitCompanionEvent({
+        eventType: 'TASK_COMPLETED',
+        entityId: id,
+        createdAt: updated.completedAt,
+        context: { taskTitle: task.title, taskPriority: task.priority },
+      })
+    }
+    const updatedTasks = tasks.map((item) => item.id === id ? updated : item)
+    await maybeCelebrateDailyPlan(completions, updatedTasks)
+  }, [tasks, emitCompanionEvent, completions, maybeCelebrateDailyPlan])
 
   const deleteTask = useCallback<PreviewDataValue['deleteTask']>(async (id) => {
     await deleteRecord('tasks', id)
@@ -335,6 +710,11 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       weeklyReflections,
       monthlyReflections,
       milestones,
+      companionProfile,
+      companionMemories,
+      companionInteractions,
+      companionEvents,
+      companionTutorials,
       profile,
       todayKey,
       completedHabits: scheduledHabits.filter((habit) =>
@@ -358,15 +738,28 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       saveWeeklyReflection,
       saveMonthlyReflection,
       deleteReflection,
+      updateCompanionProfile,
+      resetCompanion,
+      emitCompanionEvent,
+      dismissCompanionInteraction,
+      deleteCompanionMemory,
+      clearCompanionMemory,
+      clearCompanionHistory,
+      saveCompanionTutorial,
+      deleteCompanionTutorial,
+      resetCompanionTutorials,
       refresh,
       setError: setErrorState,
     }),
     [
       ready, error, habits, tasks, todaysTasks, completions, reflections, weeklyReflections, monthlyReflections,
-      milestones, profile, todayKey, scheduledHabits,
+      milestones, companionProfile, companionMemories, companionInteractions, companionEvents, companionTutorials,
+      profile, todayKey, scheduledHabits,
       toggleHabit, recordHabit, undoHabit, saveHabit, archiveHabit, reorderHabit,
       saveTask, toggleTask, deleteTask, reorderTask, saveProfile, saveReflection, saveWeeklyReflection,
-      saveMonthlyReflection, deleteReflection, refresh,
+      saveMonthlyReflection, deleteReflection, updateCompanionProfile, resetCompanion, emitCompanionEvent,
+      dismissCompanionInteraction, deleteCompanionMemory, clearCompanionMemory, clearCompanionHistory,
+      saveCompanionTutorial, deleteCompanionTutorial, resetCompanionTutorials, refresh,
     ],
   )
 

@@ -21,6 +21,8 @@ import {
 } from '../domain/analytics/analytics'
 import type { Habit } from '../domain/habits/types'
 import { usePreviewData } from '../state/preview-data'
+import { CompanionMoment } from '../components/companion/CompanionMoment'
+import { TutorialCallout } from '../components/companion/TutorialCallout'
 
 const RANGE_OPTIONS: { value: AnalyticsRange; label: string }[] = [
   { value: 'today', label: 'Today' },
@@ -237,6 +239,8 @@ export function GrowthPage() {
         <h1 className="page-title">Notice who you’re becoming.</h1>
         <p className="page-head__sub">Every measure comes from your saved routines. Consistency means on-time completed scheduled occurrences divided by eligible scheduled occurrences; skipped and partial records are shown separately.</p>
       </header>
+      <CompanionMoment mood="thinking" message="Your saved activity can help you notice patterns over time." detail="The Growth page reflects records from your scheduled routines, not a score of who you are." companionSize="sm" eventTypes={['CONSISTENCY_IMPROVED', 'CONSISTENCY_DECLINED', 'PERSONAL_RECORD_ACHIEVED', 'HABIT_STREAK_MILESTONE']} />
+      <TutorialCallout tutorialId="growth-basics" />
 
       <Card padding="md" className="analytics-filter">
         <label className="data-field">
@@ -252,7 +256,7 @@ export function GrowthPage() {
         <p className="page-footnote">{rangeLabel} · Future dates are excluded. Today remains eligible but is not marked missed.</p>
       </Card>
 
-      <section className="growth-stats" aria-label="Growth overview">
+      <section className="growth-stats" aria-label="Growth overview" data-tutorial-target="growth-overview">
         <StatCard label="Adherence" tone="primary" icon={<TrendingUp size={15} />} value={<>{percent(successfulCount, adherence.reduce((sum, item) => sum + item.scheduled, 0))}<span className="stat-unit">%</span></>} hint={`${successfulCount} of ${adherence.reduce((sum, item) => sum + item.scheduled, 0)} eligible scheduled occurrences`} />
         <StatCard label="Successful sessions" icon={<CheckCircle2 size={15} />} value={<>{successfulCount}<span className="stat-unit"> habits</span></>} hint={`${partialCount} partial records are kept separate`} />
         <StatCard label="Active habits" tone="accent" icon={<Flame size={15} />} value={activeHabits.length} hint={`${bestCurrentStreak} days · longest current habit streak`} />
@@ -353,7 +357,7 @@ export function GrowthPage() {
         </div>
       </section>
 
-      <section className="section-stack" aria-labelledby="insights-title">
+      <section className="section-stack" aria-labelledby="insights-title" data-tutorial-target="growth-insights">
         <SectionHeader id="insights-title" eyebrow="Local, deterministic observations" title="What your saved patterns suggest" description="These notes describe associations and changes in your records; they do not claim to explain why they happened." />
         {insights.length ? <div className="analytics-insights">
           {insights.map((insight) => (

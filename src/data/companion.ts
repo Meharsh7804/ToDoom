@@ -32,73 +32,37 @@ export const HOME_PANEL: CompanionPanelConfig = {
   mood: 'happy',
   message: 'Welcome. We can start small today.',
   detail: 'Pick one action that feels kind and achievable.',
-  prompts: [
-    {
-      id: 'plan',
-      label: 'Plan my day',
-      message:
-        'Start with the smallest thing that still feels useful. You can adjust the rest of the plan later.',
-      detail:
-        'Leave the rest on the list without guilt. Three finished things beat nine half-started ones.',
-      mood: 'happy',
-    },
-    {
-      id: 'stuck',
-      label: 'I feel stuck',
-      message:
-        'Shrink the step until it feels almost too easy. Use the minimum action you chose for your habit.',
-      detail:
-        'Momentum rarely arrives before you start — it usually shows up about two minutes after.',
-      mood: 'idle',
-    },
-    {
-      id: 'win',
-      label: 'Celebrate with me',
-      message:
-        'You chose to show up for yourself. Take a moment to notice that small win.',
-      detail:
-        'Take ten seconds to notice it. Naming a win out loud makes it easier to repeat tomorrow.',
-      mood: 'celebrating',
-    },
-  ],
 }
 
 export const GROWTH_PANEL: CompanionPanelConfig = {
+  eventTypes: ['CONSISTENCY_IMPROVED', 'CONSISTENCY_DECLINED', 'PERSONAL_RECORD_ACHIEVED', 'HABIT_STREAK_MILESTONE'],
   context: 'Reading your week',
   mood: 'thinking',
   message: 'Your saved activity can help you notice patterns over time.',
   detail: 'The Growth page shows records from your own scheduled habits.',
-  prompts: [
-    {
-      id: 'pattern',
-      label: 'Show my pattern',
-      message:
-        'Open Growth to review your actual habit records and scheduled days.',
-      detail:
-        'If you want one lever: protect mornings, shrink evenings. Don’t add a new habit just yet.',
-      mood: 'thinking',
-    },
-    {
-      id: 'nudge',
-      label: 'One gentle nudge',
-      message:
-        'If starting feels difficult, try the two-minute version you saved for a habit.',
-      detail: 'A smaller action can still count as a step toward consistency.',
-      mood: 'happy',
-    },
-    {
-      id: 'streak',
-      label: 'Celebrate my streak',
-      message: 'A streak is one way to reflect on consistent scheduled actions.',
-      detail: 'Your calendar shows which days were scheduled and recorded.',
-      mood: 'celebrating',
-    },
-  ],
+}
+
+export const HABITS_PANEL: CompanionPanelConfig = {
+  eventTypes: ['HABIT_CREATED', 'HABIT_COMPLETED', 'HABIT_UNDONE', 'HABIT_MISSED', 'HABIT_RESUMED', 'HABIT_STREAK_MILESTONE', 'HABIT_TARGET_CHANGED'],
+  context: 'Habit studio',
+  mood: 'curious',
+  message: 'A useful routine starts with a cue and a first step small enough to repeat.',
+  detail: 'Your minimum action is a supportive fallback, not a lower standard.',
+}
+
+export const REVIEWS_PANEL: CompanionPanelConfig = {
+  eventTypes: ['WEEKLY_REVIEW_COMPLETED', 'MONTHLY_REVIEW_COMPLETED'],
+  context: 'Reflection space',
+  mood: 'supportive',
+  message: 'Your reflection is yours. I do not read or summarize journal entries.',
+  detail: 'You can take one practical idea from the review and leave the rest for later.',
 }
 
 /** Desktop right-panel content per route. `null` hides the panel. */
 export function getCompanionPanel(pathname: string): CompanionPanelConfig | null {
   if (pathname === '/home') return HOME_PANEL
   if (pathname === '/growth') return GROWTH_PANEL
+  if (pathname === '/habits') return HABITS_PANEL
+  if (pathname === '/reviews') return REVIEWS_PANEL
   return null
 }

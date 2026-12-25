@@ -1,18 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { MessageCircle } from 'lucide-react'
+import { ButtonLink } from '../ui/Button'
 import { Badge } from '../ui/Badge'
 import { usePresence } from '../../hooks/usePresence'
 import { Companion } from './Companion'
 import { CompanionBubble } from './CompanionBubble'
 import { COMPANION_MOOD_LABELS, type CompanionMood } from './moods'
-
-export interface CompanionPrompt {
-  id: string
-  label: string
-  message: string
-  detail: string
-  mood: CompanionMood
-}
+import type { CompanionEventType } from '../../domain/companion/types'
+import { usePreviewData } from '../../state/preview-data'
+import { localDateKey } from '../../domain/habits/scheduling'
 
 export interface CompanionPanelConfig {
   mood: CompanionMood
@@ -20,7 +16,7 @@ export interface CompanionPanelConfig {
   detail: string
   /** Context line shown inside the panel, e.g. "Today's check-in". */
   context: string
-  prompts?: readonly CompanionPrompt[]
+  eventTypes?: readonly CompanionEventType[]
 }
 
 interface CompanionPanelProps {
@@ -28,39 +24,37 @@ interface CompanionPanelProps {
   className?: string
 }
 
-const THINKING_DELAY = 650
-
-/** Desktop right-rail companion panel with locally written preview prompts. */
+/** Desktop contextual companion panel; responses come from local activity events. */
 export function CompanionPanel({ config, className }: CompanionPanelProps) {
-  const [dismissed, setDismissed] = useState(false)
-  const [activePromptId, setActivePromptId] = useState<string | null>(null)
-  const [thinking, setThinking] = useState(false)
-  const [response, setResponse] = useState<Omit<CompanionPrompt, 'id' | 'label'> | null>(null)
-  const timerRef = useRef<number | undefined>(undefined)
+  const [visibilityOverride, setVisibilityOverride] = useState<{ id: string; dismissed: boolean } | null>(null)
+  const { companionProfile, companionInteractions, companionEvents, profile, todayKey, dismissCompanionInteraction, setError } = usePreviewData()
+  const latestInteraction = companionInteractions.find((item) => {
+    const event = companionEvents.find((candidate) => candidate.id === item.eventId)
+    return localDateKey(new Date(item.createdAt), profile?.timezone) === todayKey &&
+      (config.eventTypes === undefined || Boolean(event && config.eventTypes.includes(event.eventType)))
+  })
+  const interactionId = latestInteraction?.id ?? 'default'
+  const dismissed = visibilityOverride?.id === interactionId
+    ? visibilityOverride.dismissed
+    : Boolean(latestInteraction?.dismissedAt)
   const { mounted, state } = usePresence(!dismissed, 180)
+  const muted = companionProfile.interactionSettings.muted
+  const displayMood: CompanionMood = muted || dismissed ? 'idle' : latestInteraction?.expression ?? config.mood
+  const message = latestInteraction?.message ?? config.message
+  const detail = latestInteraction ? undefined : config.detail
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== undefined) window.clearTimeout(timerRef.current)
+  if (!companionProfile.interactionSettings.enabled || !companionProfile.interactionSettings.contextualMessages) return null
+
+  const dismiss = async () => {
+    setVisibilityOverride({ id: interactionId, dismissed: true })
+    if (latestInteraction) {
+      try {
+        await dismissCompanionInteraction(latestInteraction.id)
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Could not save the dismissed message.')
+      }
     }
-  }, [])
-
-  const handlePrompt = (prompt: CompanionPrompt) => {
-    if (timerRef.current !== undefined) window.clearTimeout(timerRef.current)
-    setActivePromptId(prompt.id)
-    setResponse(null)
-    setThinking(true)
-    timerRef.current = window.setTimeout(() => {
-      setThinking(false)
-      setResponse({ message: prompt.message, detail: prompt.detail, mood: prompt.mood })
-      timerRef.current = undefined
-    }, THINKING_DELAY)
   }
-
-  const displayMood: CompanionMood = dismissed ? 'idle' : thinking ? 'thinking' : (response?.mood ?? config.mood)
-  const message = thinking ? 'Let me think about that for a moment…' : (response?.message ?? config.message)
-  const detail = thinking ? undefined : (response?.detail ?? config.detail)
-  const bubbleKey = thinking ? 'thinking' : (response ? (activePromptId ?? 'response') : 'default')
 
   return (
     <div className={['companion-panel', className ?? ''].filter(Boolean).join(' ')}>
@@ -68,7 +62,7 @@ export function CompanionPanel({ config, className }: CompanionPanelProps) {
         <header className="companion-panel__header">
           <div className="companion-panel__identity">
             <p className="eyebrow">Your companion</p>
-            <p className="companion-panel__name">Momo</p>
+            <p className="companion-panel__name">{companionProfile.name}</p>
           </div>
           <Badge tone="accent" dot>
             {COMPANION_MOOD_LABELS[displayMood]}
@@ -82,60 +76,47 @@ export function CompanionPanel({ config, className }: CompanionPanelProps) {
           <span className="companion-panel__dot companion-panel__dot--one" aria-hidden="true" />
           <span className="companion-panel__dot companion-panel__dot--two" aria-hidden="true" />
           <span className="companion-panel__dot companion-panel__dot--three" aria-hidden="true" />
-          <Companion mood={displayMood} size="xl" />
+          <Companion
+            mood={displayMood}
+            size="xl"
+            characterId={companionProfile.characterId}
+            appearance={companionProfile.appearance}
+            animated={companionProfile.interactionSettings.animationsEnabled}
+            alt={`${companionProfile.name}, ${displayMood} companion`}
+          />
         </div>
 
         <div className="companion-panel__speech">
-          {dismissed ? (
+          {muted ? null : dismissed ? (
             <button
               type="button"
               className="companion-reopen"
-              onClick={() => setDismissed(false)}
-              aria-label="Show message from Momo"
+              onClick={() => setVisibilityOverride({ id: interactionId, dismissed: false })}
+              aria-label={`Show message from ${companionProfile.name}`}
             >
               <MessageCircle size={15} aria-hidden="true" />
-              <span>Show Momo’s message</span>
+              <span>Show {companionProfile.name}’s message</span>
             </button>
           ) : (
             mounted && (
               <div className="companion-moment__bubble" data-state={state}>
                 <CompanionBubble
-                  key={bubbleKey}
                   message={message}
                   detail={detail}
                   live
                   tail="none"
-                  dismissLabel="Dismiss message from Momo"
-                  onDismiss={() => setDismissed(true)}
+                  dismissLabel={`Dismiss message from ${companionProfile.name}`}
+                  onDismiss={() => void dismiss()}
                 />
               </div>
             )
           )}
         </div>
 
-        {!dismissed && config.prompts && config.prompts.length > 0 && (
-          <div className="companion-panel__prompts">
-            <p className="companion-panel__prompts-label">Try asking</p>
-            <div className="companion-panel__chips">
-              {config.prompts.map((prompt) => (
-                <button
-                  key={prompt.id}
-                  type="button"
-                  className="companion-chip"
-                  aria-pressed={activePromptId === prompt.id && !thinking}
-                  disabled={thinking}
-                  onClick={() => handlePrompt(prompt)}
-                >
-                  {prompt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <p className="companion-panel__footnote">
-          Preview prompts use locally written responses. Real AI arrives in a later phase.
-        </p>
+        <div className="companion-panel__actions">
+          <ButtonLink to="/companion" variant="soft" size="sm">Open Companion Studio</ButtonLink>
+        </div>
+        <p className="companion-panel__footnote">Responses are deterministic and processed locally from ToDoom activity.</p>
       </div>
     </div>
   )

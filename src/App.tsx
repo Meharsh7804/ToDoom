@@ -5,6 +5,7 @@ import { AppShell } from './layouts/AppShell'
 import { HomePage } from './pages/HomePage'
 import { HabitsPage } from './pages/HabitsPage'
 import { GrowthPage } from './pages/GrowthPage'
+import { ReviewsPage } from './pages/ReviewsPage'
 import { RewardsPage } from './pages/RewardsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -40,6 +41,7 @@ export default function App() {
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/onboarding" element={<OnboardingEntry />} />
               <Route path="/growth" element={<GrowthPage />} />
+              <Route path="/reviews" element={<ReviewsPage />} />
               <Route path="/rewards" element={<RewardsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="*" element={<NotFoundPage />} />

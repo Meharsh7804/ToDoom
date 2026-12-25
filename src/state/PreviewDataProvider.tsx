@@ -6,8 +6,23 @@ import {
   saveRecords,
 } from '../persistence/database'
 import { isHabitScheduledOn, localDateKey } from '../domain/habits/scheduling'
-import type { DailyReflection, Habit, HabitCompletion, Task, UserProfile } from '../domain/habits/types'
-import type { PreviewDataValue, ReflectionDraft } from './preview-data'
+import { detectMilestones } from '../domain/analytics/analytics'
+import type {
+  DailyReflection,
+  Habit,
+  HabitCompletion,
+  MonthlyReflection,
+  PersonalMilestone,
+  Task,
+  UserProfile,
+  WeeklyReflection,
+} from '../domain/habits/types'
+import type {
+  MonthlyReflectionDraft,
+  PreviewDataValue,
+  ReflectionDraft,
+  WeeklyReflectionDraft,
+} from './preview-data'
 import { PreviewDataContext } from './preview-data'
 
 const nowIso = () => new Date().toISOString()
@@ -17,6 +32,9 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [completions, setCompletions] = useState<HabitCompletion[]>([])
   const [reflections, setReflections] = useState<DailyReflection[]>([])
+  const [weeklyReflections, setWeeklyReflections] = useState<WeeklyReflection[]>([])
+  const [monthlyReflections, setMonthlyReflections] = useState<MonthlyReflection[]>([])
+  const [milestones, setMilestones] = useState<PersonalMilestone[]>([])
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [ready, setReady] = useState(false)
   const [error, setErrorState] = useState<string | null>(null)
@@ -32,24 +50,68 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const refresh = useCallback(async () => {
-    const data = await loadLocalData()
+  const synchronizeMilestones = useCallback(async (
+    currentHabits: Habit[],
+    currentCompletions: HabitCompletion[],
+    currentMilestones: PersonalMilestone[],
+    timeZone?: string,
+  ) => {
+    const candidates = detectMilestones(
+      currentHabits,
+      currentCompletions,
+      localDateKey(new Date(), timeZone),
+      timeZone,
+    )
+    const knownIds = new Set(currentMilestones.map((item) => item.id))
+    const candidateIds = new Set(candidates.map((item) => item.id))
+    const additions = candidates.filter((item) => !knownIds.has(item.id))
+    const stale = currentMilestones.filter((item) => !candidateIds.has(item.id))
+    if (additions.length) await saveRecords('milestones', additions)
+    await Promise.all(stale.map((item) => deleteRecord('milestones', item.id)))
+    const staleIds = new Set(stale.map((item) => item.id))
+    const merged = [...currentMilestones.filter((item) => !staleIds.has(item.id)), ...additions]
+    return merged
+  }, [])
+
+  const applySnapshot = useCallback(async (data: Awaited<ReturnType<typeof loadLocalData>>) => {
+    const storedMilestones = await synchronizeMilestones(
+      data.habits,
+      data.completions,
+      data.milestones ?? [],
+      data.profile?.timezone,
+    )
     setHabits(data.habits)
     setTasks(data.tasks)
     setCompletions(data.completions)
     setReflections(data.reflections)
+    setWeeklyReflections(data.weeklyReflections ?? [])
+    setMonthlyReflections(data.monthlyReflections ?? [])
+    setMilestones(storedMilestones)
     setProfile(data.profile)
-  }, [])
+  }, [synchronizeMilestones])
+
+  const refresh = useCallback(async () => {
+    await applySnapshot(await loadLocalData())
+  }, [applySnapshot])
 
   useEffect(() => {
     let active = true
     loadLocalData()
-      .then((data) => {
+      .then(async (data) => {
+        const storedMilestones = await synchronizeMilestones(
+          data.habits,
+          data.completions,
+          data.milestones ?? [],
+          data.profile?.timezone,
+        )
         if (!active) return
         setHabits(data.habits)
         setTasks(data.tasks)
         setCompletions(data.completions)
         setReflections(data.reflections)
+        setWeeklyReflections(data.weeklyReflections ?? [])
+        setMonthlyReflections(data.monthlyReflections ?? [])
+        setMilestones(storedMilestones)
         setProfile(data.profile)
       })
       .catch((cause: unknown) => {
@@ -61,7 +123,7 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [])
+  }, [synchronizeMilestones])
 
   const todayKey = localDateKey(clock, profile?.timezone)
   const saveProfile = useCallback<PreviewDataValue['saveProfile']>(async (values) => {
@@ -85,11 +147,53 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       id: existing?.id ?? date,
       date,
       createdAt: existing?.createdAt ?? nowIso(),
+      updatedAt: nowIso(),
     }
     await saveRecord('reflections', next)
     setReflections((previous) => existing ? previous.map((item) => item.id === existing.id ? next : item) : [...previous, next])
     setErrorState(null)
   }, [reflections])
+
+  const saveWeeklyReflection = useCallback<PreviewDataValue['saveWeeklyReflection']>(async (draft: WeeklyReflectionDraft) => {
+    const existing = weeklyReflections.find((item) => item.periodStart === draft.periodStart && item.periodEnd === draft.periodEnd)
+    const timestamp = nowIso()
+    const next: WeeklyReflection = {
+      ...draft,
+      id: existing?.id ?? draft.periodStart,
+      createdAt: existing?.createdAt ?? timestamp,
+      updatedAt: timestamp,
+    }
+    await saveRecord('weeklyReflections', next)
+    setWeeklyReflections((previous) => existing
+      ? previous.map((item) => item.id === existing.id ? next : item)
+      : [...previous, next])
+    setErrorState(null)
+  }, [weeklyReflections])
+
+  const saveMonthlyReflection = useCallback<PreviewDataValue['saveMonthlyReflection']>(async (draft: MonthlyReflectionDraft) => {
+    const existing = monthlyReflections.find((item) => item.month === draft.month)
+    const timestamp = nowIso()
+    const next: MonthlyReflection = {
+      ...draft,
+      id: existing?.id ?? draft.month,
+      createdAt: existing?.createdAt ?? timestamp,
+      updatedAt: timestamp,
+    }
+    await saveRecord('monthlyReflections', next)
+    setMonthlyReflections((previous) => existing
+      ? previous.map((item) => item.id === existing.id ? next : item)
+      : [...previous, next])
+    setErrorState(null)
+  }, [monthlyReflections])
+
+  const deleteReflection = useCallback<PreviewDataValue['deleteReflection']>(async (type, id) => {
+    const store = type === 'daily' ? 'reflections' : type === 'weekly' ? 'weeklyReflections' : 'monthlyReflections'
+    await deleteRecord(store, id)
+    if (type === 'daily') setReflections((previous) => previous.filter((item) => item.id !== id))
+    if (type === 'weekly') setWeeklyReflections((previous) => previous.filter((item) => item.id !== id))
+    if (type === 'monthly') setMonthlyReflections((previous) => previous.filter((item) => item.id !== id))
+    setErrorState(null)
+  }, [])
 
   const saveHabit = useCallback<PreviewDataValue['saveHabit']>(async (draft, id) => {
     const existing = habits.find((habit) => habit.id === id)
@@ -103,9 +207,14 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
     }
     await saveRecord('habits', next)
     setHabits((previous) => existing ? previous.map((habit) => habit.id === next.id ? next : habit) : [...previous, next])
+    const updatedHabits = existing
+      ? habits.map((habit) => habit.id === next.id ? next : habit)
+      : [...habits, next]
+    const updatedMilestones = await synchronizeMilestones(updatedHabits, completions, milestones, profile?.timezone)
+    setMilestones(updatedMilestones)
     setErrorState(null)
     return next.id
-  }, [habits])
+  }, [habits, completions, milestones, profile?.timezone, synchronizeMilestones])
 
   const archiveHabit = useCallback<PreviewDataValue['archiveHabit']>(async (id) => {
     const habit = habits.find((item) => item.id === id)
@@ -129,21 +238,25 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       completedAt: nowIso(),
     }
     await saveRecord('completions', next)
-    setCompletions((previous) =>
-      existing
-        ? previous.map((item) => item.id === existing.id ? next : item)
-        : [...previous, next],
-    )
+    const updatedCompletions = existing
+      ? completions.map((item) => item.id === existing.id ? next : item)
+      : [...completions, next]
+    setCompletions(updatedCompletions)
+    const updatedMilestones = await synchronizeMilestones(habits, updatedCompletions, milestones, profile?.timezone)
+    setMilestones(updatedMilestones)
     setErrorState(null)
-  }, [completions, habits, todayKey])
+  }, [completions, habits, milestones, profile?.timezone, synchronizeMilestones, todayKey])
 
   const undoHabit = useCallback<PreviewDataValue['undoHabit']>(async (id) => {
     const record = completions.find((item) => item.habitId === id && item.scheduledDate === todayKey)
     if (!record) return
     await deleteRecord('completions', record.id)
-    setCompletions((previous) => previous.filter((item) => item.id !== record.id))
+    const updatedCompletions = completions.filter((item) => item.id !== record.id)
+    setCompletions(updatedCompletions)
+    const updatedMilestones = await synchronizeMilestones(habits, updatedCompletions, milestones, profile?.timezone)
+    setMilestones(updatedMilestones)
     setErrorState(null)
-  }, [completions, todayKey])
+  }, [completions, habits, milestones, profile?.timezone, synchronizeMilestones, todayKey])
 
   const toggleHabit = useCallback<PreviewDataValue['toggleHabit']>(async (id) => {
     const record = completions.find((item) => item.habitId === id && item.scheduledDate === todayKey)
@@ -219,6 +332,9 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       todayTasks: todaysTasks,
       completions,
       reflections,
+      weeklyReflections,
+      monthlyReflections,
+      milestones,
       profile,
       todayKey,
       completedHabits: scheduledHabits.filter((habit) =>
@@ -239,13 +355,18 @@ export function PreviewDataProvider({ children }: { children: ReactNode }) {
       reorderTask,
       saveProfile,
       saveReflection,
+      saveWeeklyReflection,
+      saveMonthlyReflection,
+      deleteReflection,
       refresh,
       setError: setErrorState,
     }),
     [
-      ready, error, habits, tasks, todaysTasks, completions, reflections, profile, todayKey, scheduledHabits,
+      ready, error, habits, tasks, todaysTasks, completions, reflections, weeklyReflections, monthlyReflections,
+      milestones, profile, todayKey, scheduledHabits,
       toggleHabit, recordHabit, undoHabit, saveHabit, archiveHabit, reorderHabit,
-      saveTask, toggleTask, deleteTask, reorderTask, saveProfile, saveReflection, refresh,
+      saveTask, toggleTask, deleteTask, reorderTask, saveProfile, saveReflection, saveWeeklyReflection,
+      saveMonthlyReflection, deleteReflection, refresh,
     ],
   )
 

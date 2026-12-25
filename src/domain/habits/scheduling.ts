@@ -74,9 +74,11 @@ export function getHabitDayState(
   completion?: HabitCompletion,
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): HabitDayState {
-  if (completion?.status === 'completed') return 'completed'
-  if (completion?.status === 'partial') return 'partially-completed'
   if (completion?.status === 'skipped') return 'skipped'
+  const completionDate = completion ? localDateKey(new Date(completion.completedAt), timeZone) : undefined
+  const timely = completionDate !== undefined && completionDate <= dateKey
+  if (completion?.status === 'completed' && timely) return 'completed'
+  if (completion?.status === 'partial' && timely) return 'partially-completed'
   if (isHabitPausedOn(habit, dateKey)) return 'paused'
   if (!isHabitScheduledOn(habit, dateKey, timeZone)) return 'not-scheduled'
   return dateKey < todayKey ? 'missed' : 'scheduled'
@@ -88,7 +90,10 @@ export function calculateStreak(
   todayKey: string,
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): number {
-  const byDate = new Map(completions.filter((item) => item.habitId === habit.id).map((item) => [item.scheduledDate, item]))
+  const byDate = new Map(completions
+    .filter((item) => item.habitId === habit.id &&
+      (item.status === 'skipped' || localDateKey(new Date(item.completedAt), timeZone) <= item.scheduledDate))
+    .map((item) => [item.scheduledDate, item]))
   let streak = 0
   let dateKey = todayKey
   const createdDate = localDateKey(new Date(habit.createdAt), timeZone)

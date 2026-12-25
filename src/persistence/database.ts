@@ -3,15 +3,26 @@ import type {
   Habit,
   HabitCompletion,
   LocalDataSnapshot,
+  MonthlyReflection,
+  PersonalMilestone,
   Task,
   UserProfile,
+  WeeklyReflection,
 } from '../domain/habits/types'
 import { HABIT_CATEGORIES } from '../domain/habits/types.ts'
 import { localDateKey } from '../domain/habits/scheduling.ts'
 
 const DATABASE_NAME = 'todoom-local'
-const DATABASE_VERSION = 1
-type StoreName = 'profile' | 'habits' | 'completions' | 'tasks' | 'reflections'
+const DATABASE_VERSION = 2
+type StoreName =
+  | 'profile'
+  | 'habits'
+  | 'completions'
+  | 'tasks'
+  | 'reflections'
+  | 'weeklyReflections'
+  | 'monthlyReflections'
+  | 'milestones'
 
 let databasePromise: Promise<IDBDatabase> | undefined
 
@@ -23,15 +34,27 @@ function openDatabase(): Promise<IDBDatabase> {
     const request = window.indexedDB.open(DATABASE_NAME, DATABASE_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
-      db.createObjectStore('profile', { keyPath: 'id' })
-      db.createObjectStore('habits', { keyPath: 'id' }).createIndex('by-order', 'order')
-      const completions = db.createObjectStore('completions', { keyPath: 'id' })
-      completions.createIndex('by-habit-date', ['habitId', 'scheduledDate'], { unique: true })
-      completions.createIndex('by-date', 'scheduledDate')
-      db.createObjectStore('tasks', { keyPath: 'id' }).createIndex('by-date', 'dueDate')
-      db.createObjectStore('reflections', { keyPath: 'id' }).createIndex('by-date', 'date', { unique: true })
+      if (!db.objectStoreNames.contains('profile')) db.createObjectStore('profile', { keyPath: 'id' })
+      if (!db.objectStoreNames.contains('habits')) db.createObjectStore('habits', { keyPath: 'id' }).createIndex('by-order', 'order')
+      if (!db.objectStoreNames.contains('completions')) {
+        const completions = db.createObjectStore('completions', { keyPath: 'id' })
+        completions.createIndex('by-habit-date', ['habitId', 'scheduledDate'], { unique: true })
+        completions.createIndex('by-date', 'scheduledDate')
+      }
+      if (!db.objectStoreNames.contains('tasks')) db.createObjectStore('tasks', { keyPath: 'id' }).createIndex('by-date', 'dueDate')
+      if (!db.objectStoreNames.contains('reflections')) db.createObjectStore('reflections', { keyPath: 'id' }).createIndex('by-date', 'date', { unique: true })
+      if (!db.objectStoreNames.contains('weeklyReflections')) {
+        db.createObjectStore('weeklyReflections', { keyPath: 'id' }).createIndex('by-period', ['periodStart', 'periodEnd'], { unique: true })
+      }
+      if (!db.objectStoreNames.contains('monthlyReflections')) {
+        db.createObjectStore('monthlyReflections', { keyPath: 'id' }).createIndex('by-month', 'month', { unique: true })
+      }
+      if (!db.objectStoreNames.contains('milestones')) db.createObjectStore('milestones', { keyPath: 'id' }).createIndex('by-achieved-at', 'achievedAt')
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close()
+      resolve(request.result)
+    }
     request.onerror = () => reject(request.error ?? new Error('Could not open local data storage.'))
     request.onblocked = () => reject(new Error('Close other ToDoom tabs to finish the local data upgrade.'))
   })
@@ -63,22 +86,31 @@ async function transact<T>(
 }
 
 export async function loadLocalData(): Promise<LocalDataSnapshot> {
-  return transact(['profile', 'habits', 'completions', 'tasks', 'reflections'], 'readonly', async (tx) => {
-    const [profiles, habits, completions, tasks, reflections] = await Promise.all([
+  return transact(
+    ['profile', 'habits', 'completions', 'tasks', 'reflections', 'weeklyReflections', 'monthlyReflections', 'milestones'],
+    'readonly',
+    async (tx) => {
+    const [profiles, habits, completions, tasks, reflections, weeklyReflections, monthlyReflections, milestones] = await Promise.all([
       requestResult<UserProfile[]>(tx.objectStore('profile').getAll()),
       requestResult<Habit[]>(tx.objectStore('habits').getAll()),
       requestResult<HabitCompletion[]>(tx.objectStore('completions').getAll()),
       requestResult<Task[]>(tx.objectStore('tasks').getAll()),
       requestResult<DailyReflection[]>(tx.objectStore('reflections').getAll()),
+      requestResult<WeeklyReflection[]>(tx.objectStore('weeklyReflections').getAll()),
+      requestResult<MonthlyReflection[]>(tx.objectStore('monthlyReflections').getAll()),
+      requestResult<PersonalMilestone[]>(tx.objectStore('milestones').getAll()),
     ])
     return {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       profile: profiles[0] ?? null,
       habits: habits.sort((a, b) => a.order - b.order),
       completions,
       tasks: tasks.sort((a, b) => a.order - b.order),
       reflections,
+      weeklyReflections,
+      monthlyReflections,
+      milestones,
     }
   })
 }
@@ -98,16 +130,17 @@ export async function deleteRecord(store: StoreName, id: string): Promise<void> 
 }
 
 export async function replaceLocalData(snapshot: LocalDataSnapshot): Promise<void> {
-  await transact(['profile', 'habits', 'completions', 'tasks', 'reflections'], 'readwrite', async (tx) => {
-    for (const storeName of ['profile', 'habits', 'completions', 'tasks', 'reflections'] as const) {
+  const stores: StoreName[] = ['profile', 'habits', 'completions', 'tasks', 'reflections', 'weeklyReflections', 'monthlyReflections', 'milestones']
+  await transact(stores, 'readwrite', async (tx) => {
+    for (const storeName of stores) {
       const store = tx.objectStore(storeName)
       await requestResult(store.clear())
-      const records =
-        storeName === 'profile'
-          ? snapshot.profile
-            ? [snapshot.profile]
-            : []
-          : snapshot[storeName]
+      const records: object[] = storeName === 'profile'
+        ? snapshot.profile ? [snapshot.profile] : []
+        : storeName === 'weeklyReflections' ? snapshot.weeklyReflections ?? []
+          : storeName === 'monthlyReflections' ? snapshot.monthlyReflections ?? []
+            : storeName === 'milestones' ? snapshot.milestones ?? []
+              : snapshot[storeName]
       await Promise.all(records.map((record) => requestResult(store.put(record))))
     }
   })
@@ -124,18 +157,28 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
     const date = new Date(Date.UTC(year, month - 1, day, 12))
     return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   }
+  const isMonthKey = (item: unknown): item is string => {
+    if (!isString(item) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(item)) return false
+    return true
+  }
   const isTimestamp = (item: unknown) => isString(item) && Number.isFinite(Date.parse(item))
   const isUnique = (records: readonly Record<string, unknown>[]) =>
     new Set(records.map((record) => record.id)).size === records.length
   const data = value
   if (
     !isObject(data) ||
-    data.version !== 1 ||
+    ![1, 2].includes(Number(data.version)) ||
     !isTimestamp(data.exportedAt) ||
     !Array.isArray(data.habits) ||
     !Array.isArray(data.completions) ||
     !Array.isArray(data.tasks) ||
     !Array.isArray(data.reflections) ||
+    (data.version === 2 && (!Array.isArray(data.weeklyReflections) || !Array.isArray(data.monthlyReflections) || !Array.isArray(data.milestones))) ||
+    (data.version === 1 && (
+      (data.weeklyReflections !== undefined && !Array.isArray(data.weeklyReflections)) ||
+      (data.monthlyReflections !== undefined && !Array.isArray(data.monthlyReflections)) ||
+      (data.milestones !== undefined && !Array.isArray(data.milestones))
+    )) ||
     !(data.profile === null || isObject(data.profile))
   ) return false
 
@@ -143,7 +186,10 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
   const completions = data.completions
   const tasks = data.tasks
   const reflections = data.reflections
-  if (![...habits, ...completions, ...tasks, ...reflections].every(isObject)) return false
+  const weeklyReflections = Array.isArray(data.weeklyReflections) ? data.weeklyReflections : []
+  const monthlyReflections = Array.isArray(data.monthlyReflections) ? data.monthlyReflections : []
+  const milestones = Array.isArray(data.milestones) ? data.milestones : []
+  if (![...habits, ...completions, ...tasks, ...reflections, ...weeklyReflections, ...monthlyReflections, ...milestones].every(isObject)) return false
 
   if (!habits.every((item) => {
     if (!isObject(item) || !isObject(item.schedule) || !isObject(item.reminder)) return false
@@ -197,11 +243,35 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
 
   if (!reflections.every((item) => isObject(item) &&
     isString(item.id) && isDateKey(item.date) && isString(item.biggestWin) &&
-    isString(item.improvement) && isString(item.gratitude) && isTimestamp(item.createdAt),
+    isString(item.improvement) && isString(item.gratitude) &&
+    isOptionalString(item.learning) && isOptionalString(item.notes) &&
+    isTimestamp(item.createdAt) && (item.updatedAt === undefined || isTimestamp(item.updatedAt)),
+  )) return false
+  if (!weeklyReflections.every((item) => isObject(item) &&
+    isString(item.id) && isDateKey(item.periodStart) && isDateKey(item.periodEnd) &&
+    item.periodStart <= item.periodEnd && isString(item.biggestWin) &&
+    isString(item.challenges) && isString(item.lessons) && isString(item.nextWeekFocus) &&
+    isTimestamp(item.createdAt) && isTimestamp(item.updatedAt),
+  )) return false
+  if (!monthlyReflections.every((item) => isObject(item) &&
+    isString(item.id) && isMonthKey(item.month) &&
+    isString(item.achievements) && isString(item.challenges) && isString(item.lessons) &&
+    isString(item.nextMonthFocus) && isTimestamp(item.createdAt) && isTimestamp(item.updatedAt),
+  )) return false
+  if (!milestones.every((item) => isObject(item) &&
+    isString(item.id) && ['first-completion', 'completion-count', 'habit-streak'].includes(String(item.type)) &&
+    isString(item.title) && isString(item.description) && isTimestamp(item.achievedAt) &&
+    isOptionalString(item.relatedEntityId) &&
+    (item.metadata === undefined || isObject(item.metadata)),
   )) return false
 
-  if (!isUnique(habits) || !isUnique(completions) || !isUnique(tasks) || !isUnique(reflections)) return false
+  if (!isUnique(habits) || !isUnique(completions) || !isUnique(tasks) || !isUnique(reflections) ||
+    !isUnique(weeklyReflections) || !isUnique(monthlyReflections) || !isUnique(milestones)) return false
   const habitIds = new Set(habits.map((habit) => (habit as Record<string, unknown>).id))
+  if (!milestones.every((item) => {
+    const milestone = item as Record<string, unknown>
+    return milestone.relatedEntityId === undefined || habitIds.has(milestone.relatedEntityId)
+  })) return false
   const habitById = new Map(habits.map((habit) => {
     const item = habit as Record<string, unknown>
     return [item.id, item] as const
@@ -226,6 +296,8 @@ export function validateSnapshot(value: unknown): value is LocalDataSnapshot {
       return String(record.scheduledDate) >= createdDate && String(record.scheduledDate) >= String(habit.schedule.startDate)
     })) return false
   if (new Set(reflections.map((item) => (item as Record<string, unknown>).date)).size !== reflections.length) return false
+  if (new Set(weeklyReflections.map((item) => (item as Record<string, unknown>).periodStart)).size !== weeklyReflections.length) return false
+  if (new Set(monthlyReflections.map((item) => (item as Record<string, unknown>).month)).size !== monthlyReflections.length) return false
 
   if (data.profile !== null) {
     const profile = data.profile

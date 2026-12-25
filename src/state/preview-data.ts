@@ -1,9 +1,21 @@
 import { createContext, useContext } from 'react'
-import type { DailyReflection, Habit, HabitCompletion, HabitRecordStatus, Task, UserProfile } from '../domain/habits/types'
+import type {
+  DailyReflection,
+  Habit,
+  HabitCompletion,
+  HabitRecordStatus,
+  MonthlyReflection,
+  PersonalMilestone,
+  Task,
+  UserProfile,
+  WeeklyReflection,
+} from '../domain/habits/types'
 
 export interface HabitDraft extends Omit<Habit, 'id' | 'createdAt' | 'updatedAt' | 'order'> {}
 export interface TaskDraft extends Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'completedAt' | 'order'> {}
-export interface ReflectionDraft extends Pick<DailyReflection, 'biggestWin' | 'improvement' | 'gratitude'> {}
+export interface ReflectionDraft extends Pick<DailyReflection, 'biggestWin' | 'improvement' | 'gratitude' | 'learning' | 'notes'> {}
+export type WeeklyReflectionDraft = Omit<WeeklyReflection, 'id' | 'createdAt' | 'updatedAt'>
+export type MonthlyReflectionDraft = Omit<MonthlyReflection, 'id' | 'createdAt' | 'updatedAt'>
 
 export interface PreviewDataValue {
   ready: boolean
@@ -13,6 +25,9 @@ export interface PreviewDataValue {
   todayTasks: Task[]
   completions: HabitCompletion[]
   reflections: DailyReflection[]
+  weeklyReflections: WeeklyReflection[]
+  monthlyReflections: MonthlyReflection[]
+  milestones: PersonalMilestone[]
   profile: UserProfile | null
   todayKey: string
   completedHabits: number
@@ -31,6 +46,9 @@ export interface PreviewDataValue {
   reorderTask: (id: string, direction: -1 | 1) => Promise<void>
   saveProfile: (profile: Omit<UserProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>
   saveReflection: (draft: ReflectionDraft, date: string) => Promise<void>
+  saveWeeklyReflection: (draft: WeeklyReflectionDraft) => Promise<void>
+  saveMonthlyReflection: (draft: MonthlyReflectionDraft) => Promise<void>
+  deleteReflection: (type: 'daily' | 'weekly' | 'monthly', id: string) => Promise<void>
   refresh: () => Promise<void>
   setError: (message: string | null) => void
 }

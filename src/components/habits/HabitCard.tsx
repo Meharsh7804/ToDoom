@@ -27,6 +27,7 @@ const CATEGORY_ICONS: Record<Habit['category'], LucideIcon> = {
   Relationships: Heart,
   Finance: Sparkles,
   Creativity: PenLine,
+  'Personal Development': Lightbulb,
 }
 const CATEGORY_TONES: Record<Habit['category'], 'primary' | 'accent' | 'success' | 'info'> = {
   Health: 'success',
@@ -37,6 +38,7 @@ const CATEGORY_TONES: Record<Habit['category'], 'primary' | 'accent' | 'success'
   Relationships: 'accent',
   Finance: 'success',
   Creativity: 'info',
+  'Personal Development': 'primary',
 }
 
 export function HabitCard({

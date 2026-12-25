@@ -86,29 +86,37 @@ test('dates before a habit was created are not treated as missed history', () =>
 
 test('completion, partial completion and intentional skip are distinct states', () => {
   const habit = makeHabit()
-  assert.equal(getHabitDayState(habit, '2025-06-03', '2025-06-03', completion(habit.id, '2025-06-03')), 'completed')
-  assert.equal(getHabitDayState(habit, '2025-06-03', '2025-06-03', completion(habit.id, '2025-06-03', 'partial')), 'partially-completed')
-  assert.equal(getHabitDayState(habit, '2025-06-03', '2025-06-03', completion(habit.id, '2025-06-03', 'skipped')), 'skipped')
+  assert.equal(getHabitDayState(habit, '2025-06-03', '2025-06-03', completion(habit.id, '2025-06-03'), 'UTC'), 'completed')
+  assert.equal(getHabitDayState(habit, '2025-06-03', '2025-06-03', completion(habit.id, '2025-06-03', 'partial'), 'UTC'), 'partially-completed')
+  assert.equal(getHabitDayState(habit, '2025-06-03', '2025-06-03', completion(habit.id, '2025-06-03', 'skipped'), 'UTC'), 'skipped')
+})
+
+test('a record logged after the scheduled day stays late and does not repair the missed day', () => {
+  const habit = makeHabit()
+  const late = completion(habit.id, '2025-06-02')
+  late.completedAt = '2025-06-03T08:00:00.000Z'
+  assert.equal(getHabitDayState(habit, '2025-06-02', '2025-06-04', late, 'UTC'), 'missed')
+  assert.equal(calculateStreak(habit, [late], '2025-06-04', 'UTC'), 0)
 })
 
 test('streaks skip unscheduled and paused dates but stop at a missed scheduled date', () => {
   const weekdays = makeHabit({
     schedule: { frequency: 'weekdays', weekdays: [], weeklyTarget: 5, startDate: '2025-06-01' },
   })
-  assert.equal(calculateStreak(weekdays, [completion(weekdays.id, '2025-06-02')], '2025-06-03'), 1)
+  assert.equal(calculateStreak(weekdays, [completion(weekdays.id, '2025-06-02')], '2025-06-03', 'UTC'), 1)
 
   const daily = makeHabit()
   assert.equal(calculateStreak(daily, [
     completion(daily.id, '2025-06-01'),
     completion(daily.id, '2025-06-02'),
     completion(daily.id, '2025-06-04'),
-  ], '2025-06-05'), 1)
+  ], '2025-06-05', 'UTC'), 1)
 
   const paused = makeHabit({ pausedPeriods: [{ startDate: '2025-06-02', endDate: '2025-06-03' }] })
   assert.equal(calculateStreak(paused, [
     completion(paused.id, '2025-06-01'),
     completion(paused.id, '2025-06-04'),
-  ], '2025-06-04'), 2)
+  ], '2025-06-04', 'UTC'), 2)
 })
 
 test('timezone date keys follow the selected timezone across UTC boundaries', () => {

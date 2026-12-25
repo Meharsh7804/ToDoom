@@ -7,6 +7,7 @@ export const HABIT_CATEGORIES = [
   'Relationships',
   'Finance',
   'Creativity',
+  'Personal Development',
 ] as const
 
 export type HabitCategory = (typeof HABIT_CATEGORIES)[number]
@@ -104,15 +105,54 @@ export interface DailyReflection {
   biggestWin: string
   improvement: string
   gratitude: string
+  learning?: string
+  notes?: string
   createdAt: string
+  updatedAt?: string
+}
+
+export interface WeeklyReflection {
+  id: string
+  periodStart: string
+  periodEnd: string
+  biggestWin: string
+  challenges: string
+  lessons: string
+  nextWeekFocus: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MonthlyReflection {
+  id: string
+  month: string
+  achievements: string
+  challenges: string
+  lessons: string
+  nextMonthFocus: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PersonalMilestone {
+  id: string
+  type: 'first-completion' | 'completion-count' | 'habit-streak'
+  title: string
+  description: string
+  achievedAt: string
+  relatedEntityId?: string
+  metadata?: Record<string, string | number>
 }
 
 export interface LocalDataSnapshot {
-  version: 1
+  version: 1 | 2
   exportedAt: string
   profile: UserProfile | null
   habits: Habit[]
   completions: HabitCompletion[]
   tasks: Task[]
   reflections: DailyReflection[]
+  weeklyReflections?: WeeklyReflection[]
+  monthlyReflections?: MonthlyReflection[]
+  milestones?: PersonalMilestone[]
 }

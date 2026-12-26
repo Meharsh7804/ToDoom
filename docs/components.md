@@ -59,11 +59,10 @@ Example imports below assume a file inside `src/pages/`.
 
 | Component         | Purpose                                                              |
 | ----------------- | -------------------------------------------------------------------- |
-| `Companion`       | Momo — the local SVG mascot with four moods and four sizes           |
-| `CompanionBubble` | Speech bubble with expandable detail, optional dismiss and footer    |
-| `CompanionMoment` | Inline mascot + dismissible bubble, with reopen affordance           |
-| `CompanionPanel`  | Desktop right-hand panel with prompt chips and thinking/response flow |
-| `moods.ts`        | `COMPANION_MOODS`, labels (`Calm`, `Cheerful`, `Pondering`, `Celebrating`) and descriptions |
+| `Companion`       | Momo — the local SVG mascot: 10 expressions, gestures, held props and four sizes |
+| `PageCompanion`   | Shared contextual presence: placement, ambient pose, event reactions and tap response |
+| `PageGuide`       | Optional first-visit guide rendered as plain page-level reference text |
+| `moods.ts`        | `COMPANION_MOODS`, labels (`Calm`, `Cheerful`, `Excited`, `Pondering`, `Curious`, `Celebrating`, `Sleepy`, `Low-key`, `Supportive`, `Unsure`) and descriptions |
 
 ### Theme (`src/components/theme/`)
 
@@ -567,158 +566,161 @@ Phase 0 (no claim or redeem action yet).
 Everything is local SVG + CSS. Colours come from `--companion-*` tokens in `tokens.css`; motion
 and expression states live in `companion.css`.
 
-### Moods (`src/components/companion/moods.ts`)
+### Expressions (`src/components/companion/moods.ts`)
 
 ```ts
-COMPANION_MOODS = ['idle', 'happy', 'thinking', 'celebrating'] as const
-COMPANION_MOOD_LABELS = { idle: 'Calm', happy: 'Cheerful', thinking: 'Pondering', celebrating: 'Celebrating' }
+COMPANION_MOODS = ['idle', 'happy', 'excited', 'thinking', 'curious', 'celebrating', 'sleepy', 'sad', 'supportive', 'confused']
 ```
 
-Each mood changes eyes, eyebrows, mouth, blush, sparkles/confetti and a looping body animation
-(float idle, bounce, thinking sway + cloud dots, celebrating sparkles). All loops stop under
-reduced motion and with `animated={false}`.
+Each expression changes eyes, eyebrows, mouth, blush, sparkles/confetti and a looping body
+animation. All loops stop under reduced motion and with `animated={false}`.
+
+### Shared behaviour (`src/domain/companion/behaviour.ts`)
+
+Momo is non-verbal: there are no companion message boxes, speech bubbles, chat panels or
+floating overlays. Behaviour is driven by one shared pose language:
+
+```ts
+type CompanionPose = {
+  mood: CompanionExpression                 // 10 expressions
+  gesture: CompanionGesture                 // idle, look-around, wave, stretch, sit, sleep, celebrate, cheer,
+                                            // curious, surprised, disappointed, side-eye, hold, peek, inspect, point, think
+  prop: 'none' | 'dumbbell' | 'magnifier' | 'gift'
+}
+```
+
+- `PAGE_COMPANION_BEHAVIOUR` — one entry per page (`home`, `habits`, `growth`, `companion`,
+  `rewards`, `profile`) with its `placement`, ambient pose and real-state contexts (Home:
+  `active` / `complete` / `night`; Habits: `list` / `empty`; Growth: `chart` / `empty` /
+  `milestone`; Studio: `calm`; Rewards: `complete` / `quiet`; Profile: `welcome`).
+- `resolveAmbientPose(page, context?, override?)` — resolves the resting pose, optionally
+  overridden by Companion Studio previews.
+- `EVENT_REACTIONS` — maps every `CompanionEventType` to a non-verbal reaction draft with
+  `priority`, `durationMs`, `cooldownKey` and `cooldownMs`.
+- Reaction factories: `createEventReaction`, `createUnlockReaction` (holding a gift, priority 4),
+  `createCelebrationReaction` (priority 5), `WELCOME_REACTION` (Studio opening wave),
+  `PLAYFUL_SIDE_EYE_REACTION` (tap), `personalityReaction` + `PERSONALITY_POSES` (six personality
+  previews), `createStudioChangeReaction` (character/appearance/accessory/environment/name) and
+  `createStudioDemoReaction` (pose preview buttons).
+- Reaction gate: `createReactionGateState`, `acceptReaction`, `activeReactionAt`. A higher-priority
+  reaction interrupts an active one; equal or lower priority is ignored until it ends, and each
+  `cooldownKey` has its own cooldown. Forced actions (Studio previews, tapping Momo, welcome wave)
+  bypass the gate.
+- `COMPANION_GESTURE_LABELS` — plain-language accessible pose descriptions.
 
 ### Companion
 
 Source: `src/components/companion/Companion.tsx`
 
 ```tsx
-<Companion mood="celebrating" size="xl" />
-<Companion mood="happy" size="lg" alt="Momo looking cheerful" />
+<Companion mood="celebrating" gesture="celebrate" size="xl" />
+<Companion mood="happy" gesture="wave" prop="gift" size="lg" alt="Momo waving" />
 ```
 
 | Prop       | Type                                          | Default  | Notes                                        |
 | ---------- | --------------------------------------------- | -------- | -------------------------------------------- |
-| `mood`     | `'idle' \| 'happy' \| 'thinking' \| 'celebrating'` | `'idle'` |                                          |
-| `size`     | `'sm' \| 'md' \| 'lg' \| 'xl'`                | `'md'`   | Scales the 176×160 SVG via CSS               |
+| `mood`     | `CompanionExpression`                         | `'idle'` | Cross-fades face + expression motion         |
+| `gesture`  | `CompanionGesture`                            | `'idle'` | Body pose/motion via `data-gesture`           |
+| `prop`     | `'none' \| 'dumbbell' \| 'magnifier' \| 'gift'` | `'none'` | Held SVG prop via `data-prop`               |
+| `size`     | `'sm' \| 'md' \| 'lg' \| 'xl'`                | `'md'`   | Base width; `PageCompanion` overrides via `--companion-stage-size` |
 | `alt`      | `string`                                      | —        | When set, `role="img"` + `aria-label`; omitted = `aria-hidden` |
-| `animated` | `boolean`                                     | `true`   | `false` freezes idle motion (`data-animated="false"`) |
-| `className`| `string`                                      | —        |                                              |
-| `style`    | `CSSProperties`                               | —        |                                              |
+| `animated` | `boolean`                                     | `true`   | `false` freezes motion (`data-animated="false"`) |
+| `characterId`, `appearance` | companion customization        | defaults | Character, colours, eye style, accessory, environment |
+| `className`, `style` | —                                    | —        |                                              |
 
-Sets `data-mood` and `data-mood-label` on the root for styling and inspection.
+Sets `data-mood`, `data-gesture`, `data-prop`, `data-animated` and appearance attributes on the
+root for styling and inspection. The SVG includes shared highlights for the think cloud, sparkles,
+sleep `zzz` and the three held props, all revealed by the shared gesture/prop CSS in
+`companion.css`.
 
-**Replacing the artwork:** keep the `mood`/`size`/`alt`/`animated` contract, swap the SVG shapes
-or point the component at new assets, and keep colour via the `--companion-*` tokens. Consumers
-(`CompanionMoment`, `CompanionPanel`, Profile) do not need to change.
+**Replacing the artwork:** keep the `mood`/`gesture`/`prop`/`size`/`alt`/`animated` contract, swap
+the SVG shapes or point the component at new assets, and keep colour via the `--companion-*`
+tokens. `PageCompanion` and every page continue to work unchanged.
 
-### CompanionBubble
+### PageCompanion
 
-Source: `src/components/companion/CompanionBubble.tsx`
+Source: `src/components/companion/PageCompanion.tsx` (+ `presence.css`)
+
+One shared contextual presence component mounted once per page. It renders Momo inside that
+page's layout (not as a global overlay), applies the page's ambient pose, reacts to real app
+events/unlocks/celebrations, and answers taps with a playful side-eye. No text is ever rendered
+in or around it apart from the accessible name on its trigger.
 
 ```tsx
-<CompanionBubble
-  message="Start smaller than feels impressive."
-  detail="Pair a new habit with something you already do."
-  expandLabel="Tell me more"
-  collapseLabel="Show less"
-  onDismiss={dismiss}
-  dismissLabel="Dismiss message from Momo"
+<PageCompanion page="rewards" context={todayPoints > 0 ? 'complete' : 'quiet'} className="progression-daily__companion" />
+
+<PageCompanion
+  page="companion"
+  profileOverride={draft}
+  poseOverride={PERSONALITY_POSES[draft.personalityPreset]}
+  reactionRequest={reactionRequest}
+  welcome
+  alwaysVisible
+  watchEvents={false}
+  size="xl"
 />
 ```
 
-| Prop             | Type                  | Default             | Notes                                         |
-| ---------------- | --------------------- | ------------------- | --------------------------------------------- |
-| `message`        | `ReactNode` (required)| —                   | Always-visible line                           |
-| `detail`         | `ReactNode`           | —                   | Extra content revealed by the expand toggle   |
-| `expandLabel`    | `string`              | `'Tell me more'`    | Button label when collapsed                   |
-| `collapseLabel`  | `string`              | `'Show less'`       | Button label when expanded                    |
-| `defaultExpanded`| `boolean`             | `false`             |                                               |
-| `onDismiss`      | `() => void`          | —                   | Shows a small close button when provided      |
-| `dismissLabel`   | `string`              | `'Dismiss message'` | Accessible name for the close button          |
-| `tail`           | `'left' \| 'none'`    | `'left'`            | Speech-bubble notch side                      |
-| `live`           | `boolean`             | `false`             | Adds `aria-live="polite"` to the message      |
-| `footer`         | `ReactNode`           | —                   | Optional extra content under the detail       |
-| `className`      | `string`              | —                   |                                               |
+| Prop              | Type                                   | Default  | Notes                                                           |
+| ----------------- | -------------------------------------- | -------- | --------------------------------------------------------------- |
+| `page`            | `CompanionPageKey` (required)          | —        | Selects placement + ambient behaviour from `PAGE_COMPANION_BEHAVIOUR` |
+| `context`         | `string`                               | —        | Real-state ambient variation chosen by the page (e.g. `empty`)  |
+| `poseOverride`    | `Partial<CompanionPose>`               | —        | Overrides ambient pose (Studio personality previews)            |
+| `reactionRequest` | `{ reaction, nonce, force? } \| null`  | —        | Explicit non-verbal reaction, keyed by nonce                    |
+| `welcome`         | `boolean`                              | `false`  | Plays a welcoming wave once when ready (Studio)                 |
+| `profileOverride` | `CompanionProfile`                     | —        | Previews unsaved Studio draft                                  |
+| `alwaysVisible`   | `boolean`                              | `false`  | Keeps the Studio preview visible even if the saved companion is disabled |
+| `watchEvents`     | `boolean`                              | `true`   | React to new companion events, unlocks and celebrations          |
+| `interactive`     | `boolean`                              | `true`   | Tapping answers with a forced playful side-eye (`button` trigger) |
+| `size`            | `CompanionSize`                        | `'md'`   | Base size class; placement CSS sets the actual stage size        |
+| `className`       | `string`                               | —        | Placement hook class                                             |
 
-The expand button uses `aria-expanded` / `aria-controls`; collapsed detail is hidden from the
-accessibility tree.
+Placement comes from `PAGE_COMPANION_BEHAVIOUR[page].placement` and `presence.css`:
 
-### CompanionMoment
+| Page / placement | Placement | Ambient pose + contexts |
+| ---------------- | --------- | ----------------------- |
+| Home `hero` | Mobile: inside the cinematic hero scene, on the hill. Desktop/tablet: beside the greeting header | `sit`; `active` → wave, `complete` → celebrate, `night` → sleep |
+| Habits `peek` | Tucked behind the top edge of the habit list card, lifting a tiny dumbbell above the edge; empty state shows a thinking pose above the empty card | `peek` + dumbbell; `empty` → think with thought cloud |
+| Growth `chart` | Beside the consistency chart on wide pages, tucked below it on narrow pages | `inspect` + magnifier; `milestone` → point |
+| Rewards `gift` | Holding a gift next to today's points summary | `hold` + gift; `complete` → celebrate with gift, `quiet` → supportive hold |
+| Profile `profile` | Sitting beside profile identity inside the hero card | `wave`; settles to happy sit |
+| Companion Studio `studio` | Inside the preview scene at the largest stage size | `wave` on open; personality previews + demo buttons drive gestures |
 
-Source: `src/components/companion/CompanionMoment.tsx`
+Event handling: on first ready it primes the seen IDs of `companionEvents`, `userUnlocks` and
+`celebrationHistory`, then reacts only to new records (oldest first) through the shared reaction
+gate. Muted suppresses unsolicited event/unlock/celebration reactions; disabled hides placements
+(except the `alwaysVisible` Studio preview). Tapping Momo and Studio previews still respond.
+When contextual poses are enabled, a quiet ambient fidget (`look-around`) runs at the configured
+frequency (`balanced` 12s, `frequent` 7.5s, `minimal` off) only for sitting/idle poses without a
+prop and never under reduced motion. Reaction timers clear active state after `durationMs`.
 
-A contextual inline companion: Momo sits beside (or above) a dismissible, expandable bubble.
-Dismissing swaps the bubble for a small “Show Momo’s tip” reopen chip and switches Momo to
-`idle`; the dismissal is local to the mounted moment (resets on reload).
+### Companion Studio
 
-```tsx
-<CompanionMoment
-  mood="happy"
-  message="I saved you a gentle start, Maya — two minutes of stretching counts."
-  detail="You’re three habits in already…"
-  expandLabel="Tell me more"
-  collapseLabel="Show less"
-  companionSize="md"
-  layout="row"
-  dismissLabel="Dismiss message from Momo"
-  reopenLabel="Show Momo’s tip"
-/>
-```
+`CompanionStudioPage` shows a single identity (Momo's name), a large `PageCompanion` stage
+(`welcome`, `alwaysVisible`, `watchEvents={false}`), six pose preview buttons (`STUDIO_DEMOS`:
+Wave, Stretch, Inspect, Celebrate, Side-eye, Nap), and tabs for Character, Personality, Memory,
+Settings and Guides. Changing character, name, eyes, body colour, accessory or environment plays a
+short matching Studio reaction; choosing a personality previews its pose and reaction via
+`personalityReaction`; demos use `createStudioDemoReaction`. All customization, memory, privacy,
+settings and guide-replay behavior is preserved.
 
-| Prop            | Type                                  | Default                    | Notes                             |
-| --------------- | ------------------------------------- | -------------------------- | --------------------------------- |
-| `mood`          | `CompanionMood`                       | `'happy'`                  |                                   |
-| `message`       | `string` (required)                   | —                          |                                   |
-| `detail`        | `string`                              | —                          |                                   |
-| `expandLabel`   | `string`                              | `'Tell me more'` (bubble)  |                                   |
-| `collapseLabel` | `string`                              | `'Show less'` (bubble)     |                                   |
-| `companionSize` | `CompanionSize`                       | `'md'`                     |                                   |
-| `layout`        | `'row' \| 'stacked'`                  | `'row'`                    | `stacked` centres mascot above bubble |
-| `bubbleFooter`  | `ReactNode`                           | —                          | Passed to the bubble as `footer`  |
-| `dismissLabel`  | `string`                              | `'Dismiss message from Momo'` |                                |
-| `reopenLabel`   | `string`                              | `'Show Momo’s tip'`        |                                   |
-| `className`     | `string`                              | —                          |                                   |
+### PageGuide
 
-Uses `usePresence` for the bubble’s enter/exit. Inline moments appear on Home, Habits, Growth
-and Rewards; at ≥1200px the Home and Growth inline moments are hidden via CSS because the desktop
-`CompanionPanel` presents the same context in the right rail.
+Source: `src/components/companion/PageGuide.tsx`
 
-### CompanionPanel
+Optional first-visit guide shown as plain page-level reference text (no mascot, no bubble).
+Renders only while `interactionSettings.enabled` and `tutorialsEnabled` are on and the tutorial
+has no stored record. Dismissing or pressing “Got it” persists `dismissed`/`completed` via
+`saveCompanionTutorial`. Used on Habits (`habit-basics`), Growth (`growth-basics`) and Reviews
+(`review-basics`); guides live in `src/domain/companion/tutorials.ts`.
 
-Source: `src/components/companion/CompanionPanel.tsx`
+### Legacy companion messaging
 
-Desktop right-rail panel (rendered only at ≥1200px and only on routes whose
-`getCompanionPanel(pathname)` returns a config — Home and Growth).
-
-```tsx
-<CompanionPanel config={HOME_PANEL} />
-```
-
-```ts
-export interface CompanionPrompt {
-  id: string
-  label: string
-  message: string
-  detail: string
-  mood: CompanionMood
-}
-
-export interface CompanionPanelConfig {
-  mood: CompanionMood
-  message: string
-  detail: string
-  context: string            // e.g. "Today's check-in"
-  prompts?: readonly CompanionPrompt[]
-}
-```
-
-Behaviour:
-
-- Header shows “Your companion / Momo” and a live mood badge (Calm / Cheerful / Pondering /
-  Celebrating) reflecting the current display state.
-- Stage shows Momo at `xl` over a soft orb with floating dots.
-- Clicking a prompt chip disables the chips, switches Momo to `thinking`, shows “Let me think
-  about that for a moment…” for 650ms, then reveals the locally written `message`/`detail` in the
-  prompt’s `mood` (announced politely via `live` on `CompanionBubble`). Chips re-enable; the active
-  chip gets `aria-pressed`.
-- The bubble can be dismissed and reopened (“Show Momo’s message”); dismissal resets when the
-  route (and therefore config) changes.
-- A footnote states: “Preview prompts use locally written responses. Real AI arrives in a later
-  phase.”
-
-Configs live in `src/data/companion.ts` (`HOME_PANEL`, `GROWTH_PANEL`, `getCompanionPanel`;
-`HOME_MOMENT`, `HABITS_MOMENT`, `GROWTH_MOMENT`, `REWARDS_MOMENT` for inline moments).
+The former `CompanionBubble`, `CompanionMoment`, `CompanionPanel`, `MomoPresence` and
+`TutorialCallout` components (and `src/data/companion.ts`) have been removed. Stored
+`companionInteractions` and `companionTutorials` records remain part of the backup schema for
+backwards compatibility; the Memory tab shows a neutral local-activity count with clear actions
+instead of a message log.
 
 ---
 
@@ -840,8 +842,7 @@ const { mounted, state } = usePresence(open, 220) // state: 'open' | 'closed'
 
 Drives enter/exit animations without a render-phase state update. On open it mounts immediately
 and flips to `open` after two animation frames; on close it waits `duration` (0 when the user
-prefers reduced motion) before unmounting. Used by `Modal`, `BottomSheet`, `CompanionMoment` and
-`CompanionPanel`.
+prefers reduced motion) before unmounting. Used by `Modal`, `BottomSheet` and other overlays.
 
 ### useDialogA11y
 

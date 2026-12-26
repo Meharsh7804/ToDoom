@@ -21,8 +21,8 @@ import {
 } from '../domain/analytics/analytics'
 import type { Habit } from '../domain/habits/types'
 import { usePreviewData } from '../state/preview-data'
-import { CompanionMoment } from '../components/companion/CompanionMoment'
-import { TutorialCallout } from '../components/companion/TutorialCallout'
+import { PageCompanion } from '../components/companion/PageCompanion'
+import { PageGuide } from '../components/companion/PageGuide'
 
 const RANGE_OPTIONS: { value: AnalyticsRange; label: string }[] = [
   { value: 'today', label: 'Today' },
@@ -229,6 +229,8 @@ export function GrowthPage() {
   const selectedAreaStats = areaSummary.find((item) => item.area === selectedArea)
   const comparedAreaStats = areaSummary.find((item) => item.area === compareAreaId)
   const attentionTotal = areaSummary.reduce((sum, item) => sum + item.scheduled, 0)
+  const hasChartData = dailyTrend.some((day) => day.planned > 0)
+  const companionContext = !hasChartData ? 'empty' : detectedMilestones.length ? 'milestone' : 'chart'
 
   if (!ready) return <div className="page"><Card padding="lg"><p role="status">Loading your saved growth history…</p></Card></div>
 
@@ -239,8 +241,7 @@ export function GrowthPage() {
         <h1 className="page-title">Notice who you’re becoming.</h1>
         <p className="page-head__sub m-hide">From your saved routines — scheduled days only. Skipped and partial are shown separately.</p>
       </header>
-      <CompanionMoment mood="thinking" message="Patterns from your saved activity." detail="Scheduled routines only — not a score of who you are." companionSize="sm" eventTypes={['CONSISTENCY_IMPROVED', 'CONSISTENCY_DECLINED', 'PERSONAL_RECORD_ACHIEVED', 'HABIT_STREAK_MILESTONE']} />
-      <TutorialCallout tutorialId="growth-basics" />
+      <PageGuide tutorialId="growth-basics" />
 
       <Card padding="md" className="analytics-filter">
         <label className="data-field">
@@ -256,7 +257,7 @@ export function GrowthPage() {
         <p className="page-footnote">{rangeLabel} · Future dates are excluded. Today remains eligible but is not marked missed.</p>
       </Card>
 
-      <section className="growth-stats" aria-label="Growth overview" data-tutorial-target="growth-overview">
+      <section className="growth-stats" aria-label="Growth overview">
         <StatCard label="Adherence" tone="primary" icon={<TrendingUp size={15} />} value={<>{percent(successfulCount, adherence.reduce((sum, item) => sum + item.scheduled, 0))}<span className="stat-unit">%</span></>} hint={`${successfulCount} of ${adherence.reduce((sum, item) => sum + item.scheduled, 0)} eligible scheduled occurrences`} />
         <StatCard label="Successful sessions" icon={<CheckCircle2 size={15} />} value={<>{successfulCount}<span className="stat-unit"> habits</span></>} hint={`${partialCount} partial records are kept separate`} />
         <StatCard label="Active habits" tone="accent" icon={<Flame size={15} />} value={activeHabits.length} hint={`${bestCurrentStreak} days · longest current habit streak`} />
@@ -282,10 +283,13 @@ export function GrowthPage() {
 
       <section className="section-stack" aria-labelledby="consistency-title">
         <SectionHeader id="consistency-title" eyebrow="Consistency trend" title="How your rhythm changes" description={`${rangeLabel}. A day without scheduled habits is omitted rather than shown as zero.`} />
-        <Card radius="lg" padding="lg">
-          <ConsistencyChart days={dailyTrend} />
-          <div className="analytics-chart-legend"><span><i /> On-time completed scheduled habits</span><span>{dailyTrend.length > 0 ? `Showing ${dailyTrend.length} day${dailyTrend.length === 1 ? '' : 's'}` : 'No activity'}</span></div>
-        </Card>
+        <div className="growth-chart-stage">
+          <Card radius="lg" padding="lg" className="growth-chart-card">
+            <ConsistencyChart days={dailyTrend} />
+            <div className="analytics-chart-legend"><span><i /> On-time completed scheduled habits</span><span>{dailyTrend.length > 0 ? `Showing ${dailyTrend.length} day${dailyTrend.length === 1 ? '' : 's'}` : 'No activity'}</span></div>
+          </Card>
+          <PageCompanion page="growth" context={companionContext} className="growth-chart-stage__companion" />
+        </div>
       </section>
 
       <section className="section-stack" aria-labelledby="areas-title">
@@ -357,7 +361,7 @@ export function GrowthPage() {
         </div>
       </section>
 
-      <section className="section-stack" aria-labelledby="insights-title" data-tutorial-target="growth-insights">
+      <section className="section-stack" aria-labelledby="insights-title">
         <SectionHeader id="insights-title" eyebrow="Local, deterministic observations" title="What your saved patterns suggest" description="These notes describe associations and changes in your records; they do not claim to explain why they happened." />
         {insights.length ? <div className="analytics-insights">
           {insights.map((insight) => (

@@ -11,8 +11,8 @@ import { HABIT_CATEGORY_TONES } from '../domain/habits/category-visuals'
 import { addCalendarDays } from '../domain/habits/scheduling'
 import { getHabitCompletionAction } from '../domain/habits/progress'
 import { usePreviewData } from '../state/preview-data'
-import { CompanionMoment } from '../components/companion/CompanionMoment'
-import { TutorialCallout } from '../components/companion/TutorialCallout'
+import { PageCompanion } from '../components/companion/PageCompanion'
+import { PageGuide } from '../components/companion/PageGuide'
 import { HabitNoteSheet, HabitProgressSheet } from '../components/habits/HabitSheets'
 import { ConfirmSheet } from '../components/ui/ConfirmSheet'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -181,13 +181,12 @@ export function HabitsPage() {
       <header className="page-head page-head--split">
         <div className="page-head__text">
           <p className="eyebrow">Habit studio</p>
-          <h1 className="page-title" data-tutorial-target="habits-intro">Small promises, kept your way.</h1>
+          <h1 className="page-title">Small promises, kept your way.</h1>
           <p className="page-head__sub m-hide">A clear cue and an easy first step.</p>
         </div>
-        <Button data-tutorial-target="habit-create" variant="primary" iconLeft={<Plus size={16} />} onClick={() => openCreate()}>New habit</Button>
+        <Button variant="primary" iconLeft={<Plus size={16} />} onClick={() => openCreate()}>New habit</Button>
       </header>
-      <CompanionMoment mood="curious" message="A small first step, tied to a cue." detail="Your minimum action is a fallback, not a lower standard." companionSize="sm" eventTypes={['HABIT_CREATED', 'HABIT_COMPLETED', 'HABIT_UNDONE', 'HABIT_MISSED', 'HABIT_RESUMED', 'HABIT_STREAK_MILESTONE', 'HABIT_TARGET_CHANGED']} />
-      <TutorialCallout tutorialId="habit-basics" />
+      <PageGuide tutorialId="habit-basics" />
 
       <div className="habits-toolbar">
         <label className="habit-search">
@@ -213,32 +212,39 @@ export function HabitsPage() {
           <div><p className="eyebrow">{status}</p><h2 id="habit-list-title" className="section-title">{visibleHabits.length ? `${visibleHabits.length} ${visibleHabits.length === 1 ? 'habit' : 'habits'}` : 'A little room to grow'}</h2></div>
           <ButtonLink to="/calendar" variant="ghost" size="sm">View calendar</ButtonLink>
         </div>
-        {visibleHabits.length ? (
-          <div className="habit-grid">
-            {visibleHabits.map((habit) => (
-              <HabitCard
-                key={habit.id}
-                habit={habit}
-                onToggle={() => complete(habit)}
-                completions={completions}
-                todayKey={todayKey}
-                timeZone={profile?.timezone}
-                onEdit={edit}
-                onStatusChange={toggleStatus}
-                onArchive={status === 'Archived' ? undefined : archive}
-                onSkip={skip}
-                onNote={editNote}
-              />
-            ))}
-          </div>
-        ) : (
-          <Card padding="lg" className="home-empty">
-            <Archive size={24} aria-hidden="true" />
-            <h3>{status === 'Archived' ? 'No archived habits' : status === 'Paused' ? 'No paused habits' : 'Your habit space is ready'}</h3>
-            <p>{status === 'Active' ? 'Start with one tiny action you can repeat. You can change the schedule and details at any time.' : 'Habits in this section will appear here, and their past records remain saved.'}</p>
-            {status === 'Active' && <Button variant="soft" size="sm" onClick={() => openCreate()}>Create a habit</Button>}
-          </Card>
-        )}
+        <div className={`habits-stage${visibleHabits.length ? '' : ' habits-stage--empty'}`}>
+          <PageCompanion
+            page="habits"
+            context={visibleHabits.length ? 'list' : 'empty'}
+            className="habits-stage__companion"
+          />
+          {visibleHabits.length ? (
+            <div className="habit-grid">
+              {visibleHabits.map((habit) => (
+                <HabitCard
+                  key={habit.id}
+                  habit={habit}
+                  onToggle={() => complete(habit)}
+                  completions={completions}
+                  todayKey={todayKey}
+                  timeZone={profile?.timezone}
+                  onEdit={edit}
+                  onStatusChange={toggleStatus}
+                  onArchive={status === 'Archived' ? undefined : archive}
+                  onSkip={skip}
+                  onNote={editNote}
+                />
+              ))}
+            </div>
+          ) : (
+            <Card padding="lg" className="home-empty">
+              <Archive size={24} aria-hidden="true" />
+              <h3>{status === 'Archived' ? 'No archived habits' : status === 'Paused' ? 'No paused habits' : 'Your habit space is ready'}</h3>
+              <p>{status === 'Active' ? 'Start with one tiny action you can repeat. You can change the schedule and details at any time.' : 'Habits in this section will appear here, and their past records remain saved.'}</p>
+              {status === 'Active' && <Button variant="soft" size="sm" onClick={() => openCreate()}>Create a habit</Button>}
+            </Card>
+          )}
+        </div>
       </section>
 
       <section className="section-stack" aria-labelledby="library-title">

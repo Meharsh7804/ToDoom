@@ -1,0 +1,328 @@
+/* ==========================================================================
+   ToDoom — Contextual companion presence
+   Shared placement + page-level composition for non-verbal Momo.
+   Imported last so page placements win over legacy layout defaults.
+   ========================================================================== */
+
+.companion-presence {
+  --companion-stage-size: 88px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  line-height: 0;
+}
+
+.companion-presence .companion {
+  width: var(--companion-stage-size);
+}
+
+.companion-presence__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  margin: -6px;
+  border: 0;
+  border-radius: 30px;
+  background: transparent;
+  color: inherit;
+  line-height: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.companion-presence__trigger:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Home — inside the cinematic hero (mobile) / sitting beside greeting (desktop)
+   -------------------------------------------------------------------------- */
+.companion-presence--hero {
+  --companion-stage-size: 112px;
+}
+
+.companion-presence--greeting {
+  --companion-stage-size: clamp(108px, 12vw, 136px);
+}
+
+@media (max-width: 767px) {
+  .home-hero__companion {
+    position: absolute;
+    right: 6px;
+    bottom: 28px;
+    z-index: 3;
+  }
+}
+
+@media (max-width: 359px) {
+  .companion-presence--hero {
+    --companion-stage-size: 96px;
+  }
+}
+
+@media (min-width: 768px) {
+  .home-greeting {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-5);
+  }
+
+  .home-greeting__text {
+    flex: 1 1 auto;
+  }
+
+  .home-greeting__companion {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    width: auto;
+    padding-bottom: 2px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Habits — peeking over the top edge of the first habit card / empty state
+   -------------------------------------------------------------------------- */
+.habits-stage {
+  position: relative;
+  padding-top: 68px;
+}
+
+.habits-stage > .habit-grid,
+.habits-stage > .card {
+  position: relative;
+  z-index: 1;
+}
+
+.habits-stage__companion {
+  --companion-stage-size: 104px;
+  position: absolute;
+  top: 0;
+  right: 18px;
+  z-index: 0;
+}
+
+.habits-stage--empty .habits-stage__companion {
+  --companion-stage-size: 96px;
+  right: 22px;
+}
+
+/* --------------------------------------------------------------------------
+   Growth — beside the consistency chart on wide pages, tucked below on narrow
+   -------------------------------------------------------------------------- */
+.growth-chart-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.growth-chart-card {
+  min-width: 0;
+}
+
+.growth-chart-stage__companion {
+  --companion-stage-size: 88px;
+  justify-self: end;
+  margin-right: 8px;
+}
+
+@container page (min-width: 720px) {
+  .growth-chart-stage {
+    grid-template-columns: minmax(0, 1fr) 112px;
+    gap: var(--space-4);
+  }
+
+  .growth-chart-stage__companion {
+    --companion-stage-size: 104px;
+    justify-self: center;
+    align-self: end;
+    margin-right: 0;
+    padding-bottom: 4px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Rewards — holding a gift beside today's points
+   -------------------------------------------------------------------------- */
+.progression-daily__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.progression-daily__main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.progression-daily__companion {
+  --companion-stage-size: 84px;
+  flex: none;
+  align-self: flex-end;
+}
+
+@container page (min-width: 720px) {
+  .progression-daily__companion {
+    --companion-stage-size: 92px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Profile — sitting beside profile info inside the hero card
+   -------------------------------------------------------------------------- */
+.profile-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'id companion'
+    'side companion';
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-3);
+}
+
+.profile-hero__id {
+  grid-area: id;
+  gap: var(--space-3);
+}
+
+.profile-hero__side {
+  grid-area: side;
+}
+
+.profile-hero__companion {
+  --companion-stage-size: 72px;
+  grid-area: companion;
+  align-self: center;
+  justify-self: end;
+}
+
+@container page (min-width: 640px) {
+  .profile-hero {
+    column-gap: var(--space-5);
+  }
+
+  .profile-hero__id {
+    gap: var(--space-4);
+  }
+
+  .profile-hero__companion {
+    --companion-stage-size: 112px;
+    align-self: end;
+    justify-self: end;
+  }
+
+  .profile-hero__side {
+    grid-area: side;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .profile-hero__badges {
+    flex: initial;
+    justify-content: flex-start;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Companion Studio — the largest, most expressive stage
+   -------------------------------------------------------------------------- */
+.companion-presence--studio {
+  --companion-stage-size: clamp(200px, 24vw, 256px);
+  width: 100%;
+}
+
+.companion-studio__scene .companion-presence--studio {
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .companion-presence--studio {
+    --companion-stage-size: 188px;
+  }
+}
+
+@media (max-width: 359px) {
+  .companion-presence--studio {
+    --companion-stage-size: 164px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Optional page-level guide (plain reference text, never a companion bubble)
+   -------------------------------------------------------------------------- */
+.page-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-primary-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+
+.page-guide__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.page-guide__head .eyebrow {
+  margin: 0;
+}
+
+.page-guide__dismiss {
+  flex: none;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.page-guide__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-guide__list li {
+  display: grid;
+  gap: 2px;
+}
+
+.page-guide__list strong {
+  font-size: var(--text-body-sm);
+  line-height: 1.4;
+}
+
+.page-guide__list span {
+  color: var(--color-text-muted);
+  font-size: var(--text-supporting);
+  line-height: 1.5;
+}

@@ -2,7 +2,7 @@
    ToDoom — Mobile experience layer
    Imported last. Desktop (>=768px / >=1200px) keeps its richer layouts;
    everything under 768px is re-composed for one-handed, glanceable use:
-   less text, bigger targets, compact cards, Momo as a floating presence.
+   less text, bigger targets, compact cards, and page-aware companion poses.
    ========================================================================== */
 
 /* Utilities --------------------------------------------------------------- */
@@ -14,159 +14,6 @@
 @media (max-width: 767px) {
   .mobile-only { display: inline-flex !important; }
   .m-hide { display: none !important; }
-}
-
-/* Inline companion moments duplicate the desktop panel (and the mobile
-   floating presence), so they only remain in dialogs. */
-@media (max-width: 1199px) {
-  .companion-moment { display: none; }
-}
-
-@media (min-width: 1200px) {
-  .app-shell__page .companion-moment { display: none; }
-}
-
-/* Momo floating presence -------------------------------------------------- */
-.momo-presence {
-  position: fixed;
-  right: 12px;
-  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
-  z-index: 45;
-  display: none;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  pointer-events: none;
-  transition: opacity 260ms ease;
-}
-
-.momo-presence[data-scrolling='true'] { opacity: 0.35; }
-
-@media (max-width: 1199px) {
-  .momo-presence { display: flex; }
-}
-
-@media (min-width: 768px) and (max-width: 1199px) {
-  .momo-presence { right: 20px; bottom: 24px; }
-}
-
-.momo-presence__avatar {
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.momo-presence__avatar:active { transform: scale(0.92); }
-.momo-presence__avatar .companion { width: 48px; }
-
-.momo-presence__bubble {
-  pointer-events: auto;
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  width: min(272px, calc(100vw - 24px));
-  padding: 12px 12px 12px 14px;
-  border-radius: 18px 18px 6px 18px;
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-primary-border);
-  box-shadow: var(--shadow-md);
-  animation: momo-bubble-in 260ms var(--ease-spring) both;
-}
-
-.momo-presence__bubble p {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: var(--text-body-sm);
-  font-weight: var(--weight-medium);
-  line-height: 1.45;
-  color: var(--color-text);
-}
-
-.momo-presence__dismiss {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  margin: -6px -6px 0 0;
-  border-radius: 50%;
-  color: var(--color-text-subtle);
-}
-
-.momo-presence__xp {
-  pointer-events: none;
-  padding: 5px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  border: 1px solid var(--color-accent-border);
-  color: var(--color-accent-foreground, var(--color-text));
-  font-family: var(--font-heading);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-extrabold);
-  font-variant-numeric: tabular-nums;
-  box-shadow: var(--shadow-xs);
-  animation: momo-xp-float 2.2s var(--ease-out) both;
-}
-
-@keyframes momo-bubble-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.94); }
-  to { opacity: 1; transform: none; }
-}
-
-@keyframes momo-xp-float {
-  0% { opacity: 0; transform: translateY(6px) scale(0.8); }
-  18% { opacity: 1; transform: translateY(0) scale(1.05); }
-  30% { transform: translateY(0) scale(1); }
-  75% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-16px); }
-}
-
-/* Tutorial — slim one-line bar on mobile -------------------------------- */
-.tutorial-compact {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 6px 8px 6px 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-primary-border);
-  background: var(--color-surface-raised);
-}
-
-.tutorial-compact__mascot { flex: none; line-height: 0; overflow: hidden; }
-.tutorial-compact__mascot .companion { width: 40px; }
-
-.tutorial-compact__text {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: var(--text-supporting);
-  font-weight: var(--weight-semibold);
-  line-height: 1.4;
-  color: var(--color-text);
-}
-
-.tutorial-compact__btn {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: var(--color-text-muted);
-}
-
-.tutorial-compact__btn--next {
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
 }
 
 /* Sheet menus, confirm, progress sheet ----------------------------------- */
@@ -327,6 +174,7 @@
   .progression-celebration p,
   .progression-page .page-footnote,
   .progression-daily > p:not(.eyebrow),
+  .progression-daily__main > p:not(.eyebrow),
   .analytics-summary-grid p:not(.eyebrow),
   .review-highlights p:not(.eyebrow),
   .analytics-area-card > p,
@@ -394,11 +242,16 @@
   .habits-toolbar .filter-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
     padding-bottom: 2px;
     scrollbar-width: none;
+    min-width: 0;
+    max-width: 100%;
   }
   .habits-toolbar .filter-chips::-webkit-scrollbar { display: none; }
-  .habit-search { max-width: none; min-height: 48px; }
+  .habits-toolbar .habit-search { width: 100%; max-width: none; min-width: 0; min-height: 48px; }
+  .habits-toolbar .habit-search input { width: 100%; min-width: 0; }
   .library-more-btn { align-self: center; min-height: 44px; padding-inline: 18px; }
 
   /* Habit cards — icon | title/description/meta | completion circle.
@@ -480,8 +333,6 @@
   .profile-data-actions .btn { width: 100%; min-height: 48px; }
 
   /* Companion Studio */
-  .companion-studio__scene { min-height: 150px; }
-  .companion-studio__scene .companion { width: 128px; }
   .companion-studio__save .btn { width: 100%; min-height: 50px; }
   .companion-studio__personality-card { padding: var(--space-3); }
   .companion-studio__toggle { min-height: 52px; }
@@ -492,7 +343,6 @@
   .onboarding-welcome > * { margin-inline: auto; }
 
   /* Rewards */
-  .progression-daily__companion span { min-width: 0; }
   .progression-collectible__icon { flex-basis: 40px; width: 40px; height: 40px; }
 
   /* World */
@@ -681,83 +531,6 @@
     color: color-mix(in srgb, var(--color-text) 78%, transparent);
   }
 
-  .home-hero__momo {
-    position: absolute;
-    right: 10px;
-    bottom: 42px;
-    z-index: 3;
-    display: block;
-    padding: 0;
-    border-radius: 50%;
-    background: transparent;
-    line-height: 0;
-  }
-  .home-hero__momo .companion { width: 104px; }
-
-  .home-hero__bubble {
-    position: absolute;
-    right: 98px;
-    bottom: 120px;
-    z-index: 4;
-    width: min(188px, 54vw);
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    padding: 10px 8px 10px 12px;
-    border-radius: 16px 16px 5px 16px;
-    background: var(--color-surface-raised);
-    border: 1px solid var(--color-primary-border);
-    box-shadow: var(--shadow-md);
-    animation: momo-bubble-in 260ms var(--ease-spring) both;
-  }
-  .home-hero__bubble::after {
-    content: '';
-    position: absolute;
-    right: -5px;
-    bottom: 16px;
-    width: 10px;
-    height: 10px;
-    background: var(--color-surface-raised);
-    border-top: 1px solid var(--color-primary-border);
-    border-right: 1px solid var(--color-primary-border);
-    transform: rotate(45deg);
-  }
-  .home-hero__bubble p {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: var(--text-supporting);
-    font-weight: var(--weight-medium);
-    line-height: 1.45;
-    color: var(--color-text);
-  }
-  .home-hero__bubble-dismiss {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    margin: -4px -4px 0 0;
-    border-radius: 50%;
-    color: var(--color-text-subtle);
-  }
-  .home-hero__xp {
-    position: absolute;
-    right: 26px;
-    bottom: 148px;
-    z-index: 4;
-    padding: 5px 10px;
-    border-radius: var(--radius-pill);
-    background: var(--color-accent);
-    border: 1px solid var(--color-accent-border);
-    color: var(--color-accent-foreground, var(--color-text));
-    font-family: var(--font-heading);
-    font-size: var(--text-caption);
-    font-weight: var(--weight-extrabold);
-    font-variant-numeric: tabular-nums;
-    box-shadow: var(--shadow-xs);
-    animation: momo-xp-float 2.2s var(--ease-out) both;
-  }
-
   .home-hero__progress {
     position: absolute;
     left: 14px;
@@ -819,9 +592,8 @@
   50% { transform: translate(8px, -10px); opacity: 0.9; }
 }
 
-/* Tablet: Momo presence floats bottom-right; keep room at page end */
+/* Tablet rail touch targets */
 @media (min-width: 768px) and (max-width: 1199px) {
-  .app-shell__main { padding-bottom: 6.5rem; }
   .tablet-rail__avatar {
     display: inline-flex;
     align-items: center;
@@ -833,7 +605,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .momo-presence__bubble,
-  .momo-presence__xp,
   .check-btn[aria-checked='true'] { animation: none; }
 }

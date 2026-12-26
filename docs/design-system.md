@@ -13,7 +13,7 @@ typography, spacing, radii, elevation, motion, layout and accessibility. Colour 
 2. **Small steps feel good.** The interface celebrates consistency over intensity: gentle copy,
    soft progress rings, warm badges, no punishing red streaks or guilt-driven nudges.
 3. **Mobile-first, never stretched mobile.** Every layout starts at 360px and earns its extra
-   width: the shell changes shape (dock → rail → sidebar + companion panel), and pages recompose
+   width: the shell changes shape (dock → rail → sidebar), and pages recompose
    with container queries rather than simply widening.
 4. **Time of day is part of the product.** The interface changes atmosphere with the user’s local
    clock, without shifting structure or legibility.
@@ -167,7 +167,7 @@ closes synchronously. Layout and state feedback (colour, text, progress values) 
 | ------------------ | ----- | ------------------------------------------------- |
 | `--sidebar-width`  | 240px | Desktop sidebar                                  |
 | `--rail-width`     | 76px  | Tablet icon rail                                 |
-| `--panel-width`    | 312px | Desktop companion panel                          |
+| `--panel-width`    | 312px | Legacy token, no longer used by the shell        |
 | `--dock-height`    | 66px  | Floating mobile dock                             |
 | `--shell-max`      | 1440px| Maximum centred application shell                 |
 | `--page-max`       | 1120px| Maximum workspace content width on desktop        |
@@ -185,9 +185,9 @@ is expected and not an overflow bug.
 
 | Tier    | Width        | Navigation                              | Workspace                                   | Companion                                                    |
 | ------- | ------------ | --------------------------------------- | ------------------------------------------- | ------------------------------------------------------------ |
-| Mobile  | 360–767px    | Top bar + floating 5-icon dock          | Single column, 16px gutters                 | Inline `CompanionMoment`s on Home, Habits, Growth, Rewards   |
-| Tablet  | 768–1199px   | 76px icon rail, no dock                 | One column, pages adapt via container queries | Same inline moments (no right-hand panel)                   |
-| Desktop | ≥1200px      | 240px sidebar with quick theme switch   | 240 \| workspace (+312 panel on Home/Growth) | Contextual right-hand `CompanionPanel` on Home and Growth; inline moments hidden to avoid duplication |
+| Mobile  | 360–767px    | Top bar + floating 5-icon dock          | Single column, 16px gutters                 | One non-verbal `PageCompanion` inside each page's own composition |
+| Tablet  | 768–1199px   | 76px icon rail, no dock                 | One column, pages adapt via container queries | Same per-page placements, resized by container queries       |
+| Desktop | ≥1200px      | 240px sidebar with quick theme switch   | 240 \| workspace                            | Same per-page placements (Home beside greeting, Habits peeking over cards, Growth beside chart, etc.) |
 
 The shell is `max-width: 1440px` and centred; inside desktop, workspace content is capped at
 1120px. The layout never exceeds these caps on ultrawide screens.
@@ -195,13 +195,12 @@ The shell is `max-width: 1440px` and centred; inside desktop, workspace content 
 ### Shell anatomy (`AppShell.tsx`, `app-shell.css`)
 
 - `.app-shell` — flex column on mobile; CSS grid at ≥768px
-  (`rail | main`), and at ≥1200px (`sidebar | main` or `sidebar | main | panel` when
-  `data-panel="true"`).
+  (`rail | main`), and at ≥1200px (`sidebar | main`).
 - `.app-shell__page` is a **size container** (`container-name: page`) wrapping the routed page.
   Pages recompose against the width available to them, not the viewport — so the same rules work
   on tablet and desktop even with sidebars taking space.
-- The `CompanionPanel` is only rendered when `getCompanionPanel(pathname)` returns a config
-  (Home and Growth); on other desktop routes the grid stays two columns.
+- The companion is mounted inside each page (`PageCompanion`) with page-specific placement from
+  `presence.css`; there is no global companion panel, floating overlay or chat surface.
 - Route changes reset scroll to the top and restart the page entrance keyed by pathname.
 - The skip link is the first focusable element and slides in when focused.
 
@@ -252,8 +251,10 @@ lays out chart and insights side by side because the page container reaches ~629
   move focus to a `[data-autofocus]` element or the panel itself, trap Tab/Shift+Tab within the
   panel, close on Escape and backdrop click, lock body scroll (compensating for scrollbar width),
   and restore focus to the trigger on close.
-- **Live regions:** progress counts, companion messages and status copy announce politely where
-  appropriate; the companion panel’s bubble uses `aria-live="polite"` so a new response is read.
+- **Live regions:** progress counts, status copy and helper notes announce politely where
+  appropriate. Momo is non-verbal: the interactive mascot is a real button whose accessible name
+  describes its current pose/expression (e.g. “Momo: peeking out”), and no chat or message log is
+  presented as conversation.
 - **Controls:** icon-only buttons require a `label` prop; circular check buttons use
   `role="checkbox"` with `aria-checked`; segmented filters use `aria-pressed`; theme and mood
   pickers are real radio inputs inside labelled groups, with arrow-key navigation.
@@ -274,9 +275,10 @@ lays out chart and insights side by side because the page container reaches ~629
   for About), one-sentence description of the future feature, optional 2–3 detail bullets, and a
   standard footnote: *“Phase 0 is ToDoom’s visual foundation. Nothing you tap here is saved or sent
   anywhere yet.”*
-- The Footnote on the desktop companion panel discloses that responses are locally written.
+- Companion behaviour is disclosed as local and deterministic; Companion Studio states that
+  preview changes stay on screen until saved and that no remote AI is used.
 - No control is silently dead: every button either changes real UI state (theme, ticks, filters,
-  sheets, companion moods) or opens a notice.
+  sheets, companion poses and customization) or opens a notice.
 
 ---
 

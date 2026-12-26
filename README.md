@@ -48,11 +48,14 @@ Routes use `BrowserRouter`; static hosting must rewrite unknown paths to `index.
 - **Reviews (`/reviews`)** — review the previous seven complete days or a completed month, save
   private structured reflections, search and filter the journal, and export a local review report.
 - **Companion Studio (`/companion`)** — select from 12 locally illustrated characters, customize
-  appearance and name, tune one of six personalities, manage local memories and message settings,
-  and replay optional screen-specific guides.
-- **Mobile companion presence** — on phones/tablets Momo floats above the dock: quiet by default,
-  with a +XP float and expression change on completions, short auto-dismissing bubbles for
-  milestones, and a one-line thought when tapped. Desktop keeps the contextual right panel.
+  appearance and name, tune one of six personalities, preview poses on a large expressive stage,
+  manage local memories, expression settings and optional guides, and replay screen-specific notes.
+- **Contextual companion presence** — Momo appears once per screen inside that page's own layout
+  (in the Home scene, peeking over the Habit list, beside the Growth chart, holding a gift on
+  Rewards, beside profile info, and on the Studio stage). Momo communicates non-verbally through
+  expressions, gestures, held props and reactions to real app events (habit and task completions,
+  unlocks, milestones, empty states, personality changes). Tapping Momo answers with a playful
+  side-eye. There are no companion speech bubbles, chat boxes, message cards or floating overlays.
   Numeric habit progress, habit notes and destructive confirmations use bottom sheets instead of
   native browser prompts/dialogs.
 - **Progression (`/rewards`)** — see earned Growth Points, levels, daily/weekly summaries, optional
@@ -94,11 +97,11 @@ are deterministic descriptions of saved records, not claims about causation.
 
 The four Phase 0 themes, responsive mobile dock/tablet rail/desktop sidebar and existing UI
 primitives are retained. Route screens load as separate chunks to reduce the initial JavaScript
-payload. Companion responses are deterministic and based only on in-app events;
+payload. Companion reactions are deterministic, non-verbal and based only on in-app events;
 the character is locally authored SVG/CSS artwork, and the system does not connect to an AI service.
 Memory is limited to selected routine context and real progress milestones; journal text is not
-collected or analyzed. Companion messages, memory collection, animations and guides can be managed
-in Studio. No dependency was added for Phase 3 or Phase 4.
+collected or analyzed. Companion visibility, reactions, memory collection, animations and guides can
+be managed in Studio. No dependency was added for Phase 3 or Phase 4.
 
 Progression is deterministic and local. Growth Points are append-only transactions with stable
 source IDs; undoing a habit/task completion adds a linked negative reversal instead of editing the
@@ -141,8 +144,8 @@ and journal privacy.
 - The companion uses deterministic templates and does not call an LLM or observe activity outside
   the application. Character art is a polished local placeholder system rather than a set of
   professionally illustrated assets.
-- Tutorials currently cover the first visit to Habits, Growth and Reviews. They are optional and
-  can be replayed in Companion Studio.
+- Optional plain-text guides cover the first visit to Habits, Growth and Reviews. They are
+  dismissible page notes (never companion bubbles) and can be replayed in Companion Studio.
 - Growth insights are descriptive, not medical advice or promises of outcomes.
 - Analytics enumeration is bounded to 3,660 calendar days per calculation; older custom ranges
   are not fully represented.

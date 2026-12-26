@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { COMPANION_MOOD_LABELS, type CompanionMood } from './moods'
 import type { CompanionAppearance, CompanionCharacterId } from '../../domain/companion/types'
+import type { CompanionGesture, CompanionProp } from '../../domain/companion/behaviour'
 
 export type CompanionSize = 'sm' | 'md' | 'lg' | 'xl'
 
@@ -13,6 +14,10 @@ interface CompanionProps {
   animated?: boolean
   characterId?: CompanionCharacterId
   appearance?: CompanionAppearance
+  /** Non-verbal body pose driven by the shared companion behaviour system. */
+  gesture?: CompanionGesture
+  /** Optional prop held in the pose (dumbbell, magnifier, gift). */
+  prop?: CompanionProp
   className?: string
   style?: CSSProperties
 }
@@ -31,6 +36,8 @@ export function Companion({
   animated = true,
   characterId = 'fox',
   appearance,
+  gesture = 'idle',
+  prop = 'none',
   className,
   style,
 }: CompanionProps) {
@@ -49,6 +56,8 @@ export function Companion({
       data-eye-style={appearance?.eyeStyle ?? 'soft'}
       data-background={appearance?.background ?? 'none'}
       data-accessory={appearance?.accessory ?? 'none'}
+      data-gesture={gesture}
+      data-prop={prop}
       data-animated={animated ? 'true' : 'false'}
       style={{
         ...style,
@@ -108,6 +117,12 @@ export function Companion({
             rx="1.8"
             transform="rotate(-18 25 71)"
           />
+        </g>
+
+        {/* Sleep zzz */}
+        <g className="companion__zzz" aria-hidden="true">
+          <path d="M130 15 H141 L130 27 H141" />
+          <path d="M148 5 H157 L148 15 H157" />
         </g>
 
         {appearance?.background && appearance.background !== 'none' && (
@@ -237,6 +252,23 @@ export function Companion({
             </g>
           )}
 
+          {/* Held props (shared gesture language) */}
+          <g className="companion__prop companion__prop--dumbbell" aria-hidden="true">
+            <rect className="companion__dumbbell-bar" x="14" y="89" width="28" height="5" rx="2.5" />
+            <rect className="companion__dumbbell-weight" x="8" y="79" width="8" height="25" rx="3" />
+            <rect className="companion__dumbbell-weight" x="40" y="79" width="8" height="25" rx="3" />
+          </g>
+          <g className="companion__prop companion__prop--magnifier" aria-hidden="true">
+            <circle className="companion__magnifier-lens" cx="138" cy="69" r="14" />
+            <path className="companion__magnifier-handle" d="M148 79 L161 95" />
+          </g>
+          <g className="companion__prop companion__prop--gift" aria-hidden="true">
+            <rect className="companion__gift-box" x="122" y="88" width="30" height="25" rx="4" />
+            <rect className="companion__gift-lid" x="118" y="81" width="38" height="10" rx="3" />
+            <rect className="companion__gift-ribbon" x="133" y="81" width="8" height="32" />
+            <path className="companion__gift-bow" d="M137 82 C128 72 120 78 127 84 Z M137 82 C146 72 154 78 147 84 Z" />
+          </g>
+
           {/* Cheeks */}
           <ellipse className="companion__blush" cx="53" cy="98" rx="8" ry="4.6" />
           <ellipse className="companion__blush" cx="111" cy="98" rx="8" ry="4.6" />
@@ -254,54 +286,72 @@ export function Companion({
 
           {/* Face: happy */}
           <g className="companion__face companion__face--happy" data-active={active('happy')}>
-            <path className="companion__eye-line" d="M57 87 Q65 78 73 87" />
-            <path className="companion__eye-line" d="M91 87 Q99 78 107 87" />
+            <g className="companion__eyes">
+              <path className="companion__eye-line" d="M57 87 Q65 78 73 87" />
+              <path className="companion__eye-line" d="M91 87 Q99 78 107 87" />
+            </g>
             <path className="companion__mouth-fill" d="M72 94 Q82 108 92 94 Z" />
           </g>
 
           {/* Face: thinking */}
           <g className="companion__face companion__face--thinking" data-active={active('thinking')}>
             <path className="companion__brow" d="M57 74 Q64 70 72 73" />
-            <ellipse className="companion__eye" cx="65" cy="85" rx="5.4" ry="6.6" />
-            <ellipse className="companion__eye" cx="99" cy="85" rx="5.4" ry="6.6" />
-            <circle className="companion__eye-glint" cx="67.4" cy="82.3" r="1.8" />
-            <circle className="companion__eye-glint" cx="101.4" cy="82.3" r="1.8" />
+            <g className="companion__eyes">
+              <ellipse className="companion__eye" cx="65" cy="85" rx="5.4" ry="6.6" />
+              <ellipse className="companion__eye" cx="99" cy="85" rx="5.4" ry="6.6" />
+              <circle className="companion__eye-glint" cx="67.4" cy="82.3" r="1.8" />
+              <circle className="companion__eye-glint" cx="101.4" cy="82.3" r="1.8" />
+            </g>
             <circle className="companion__mouth-o" cx="87" cy="100" r="3.6" />
           </g>
 
           {/* Face: celebrating */}
           <g className="companion__face companion__face--celebrating" data-active={active('celebrating')}>
-            <path className="companion__eye-line" d="M56 86 Q65 75 74 86" />
-            <path className="companion__eye-line" d="M90 86 Q99 75 108 86" />
+            <g className="companion__eyes">
+              <path className="companion__eye-line" d="M56 86 Q65 75 74 86" />
+              <path className="companion__eye-line" d="M90 86 Q99 75 108 86" />
+            </g>
             <path className="companion__mouth-fill" d="M71 93 Q82 112 93 93 Z" />
           </g>
 
           <g className="companion__face companion__face--excited" data-active={active('excited')}>
-            <path className="companion__eye-line" d="M56 86 Q65 73 74 86 M90 86 Q99 73 108 86" />
+            <g className="companion__eyes">
+              <path className="companion__eye-line" d="M56 86 Q65 73 74 86 M90 86 Q99 73 108 86" />
+            </g>
             <path className="companion__mouth-fill" d="M71 93 Q82 115 93 93 Z" />
           </g>
           <g className="companion__face companion__face--curious" data-active={active('curious')}>
-            <circle className="companion__eye" cx="65" cy="84" r="7" />
-            <ellipse className="companion__eye" cx="99" cy="84" rx="5" ry="7" />
+            <g className="companion__eyes">
+              <circle className="companion__eye" cx="65" cy="84" r="7" />
+              <ellipse className="companion__eye" cx="99" cy="84" rx="5" ry="7" />
+            </g>
             <circle className="companion__mouth-o" cx="84" cy="100" r="3" />
           </g>
           <g className="companion__face companion__face--sleepy" data-active={active('sleepy')}>
-            <path className="companion__eye-line" d="M57 86 Q65 92 73 86 M91 86 Q99 92 107 86" />
+            <g className="companion__eyes">
+              <path className="companion__eye-line" d="M57 86 Q65 92 73 86 M91 86 Q99 92 107 86" />
+            </g>
             <path className="companion__mouth-line" d="M76 99 Q82 102 88 99" />
           </g>
           <g className="companion__face companion__face--sad" data-active={active('sad')}>
-            <path className="companion__eye-line" d="M57 88 Q65 82 73 88 M91 88 Q99 82 107 88" />
+            <g className="companion__eyes">
+              <path className="companion__eye-line" d="M57 88 Q65 82 73 88 M91 88 Q99 82 107 88" />
+            </g>
             <path className="companion__mouth-line" d="M73 104 Q82 95 91 104" />
           </g>
           <g className="companion__face companion__face--supportive" data-active={active('supportive')}>
-            <ellipse className="companion__eye" cx="65" cy="84" rx="5" ry="6" />
-            <ellipse className="companion__eye" cx="99" cy="84" rx="5" ry="6" />
+            <g className="companion__eyes">
+              <ellipse className="companion__eye" cx="65" cy="84" rx="5" ry="6" />
+              <ellipse className="companion__eye" cx="99" cy="84" rx="5" ry="6" />
+            </g>
             <path className="companion__mouth-line" d="M74 97 Q82 104 90 97" />
           </g>
           <g className="companion__face companion__face--confused" data-active={active('confused')}>
             <path className="companion__brow" d="M57 76 Q65 71 73 76 M91 78 Q99 76 107 79" />
-            <ellipse className="companion__eye" cx="65" cy="86" rx="5" ry="6" />
-            <ellipse className="companion__eye" cx="99" cy="86" rx="5" ry="6" />
+            <g className="companion__eyes">
+              <ellipse className="companion__eye" cx="65" cy="86" rx="5" ry="6" />
+              <ellipse className="companion__eye" cx="99" cy="86" rx="5" ry="6" />
+            </g>
             <path className="companion__mouth-line" d="M76 101 Q82 96 89 101" />
           </g>
         </g>

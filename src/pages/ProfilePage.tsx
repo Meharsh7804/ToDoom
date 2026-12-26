@@ -19,7 +19,7 @@ import { Card } from '../components/ui/Card'
 import { FeatureNotice } from '../components/ui/FeatureNotice'
 import { SectionHeader } from '../components/ui/SectionHeader'
 import { ThemeSelector } from '../components/theme/ThemeSelector'
-import { Companion } from '../components/companion/Companion'
+import { PageCompanion } from '../components/companion/PageCompanion'
 import { ConfirmSheet } from '../components/ui/ConfirmSheet'
 import type { LocalDataSnapshot } from '../domain/habits/types'
 import { usePreviewData } from '../state/preview-data'
@@ -206,6 +206,7 @@ export function ProfilePage() {
             Edit preferences
           </ButtonLink>
         </div>
+        <PageCompanion page="profile" context="welcome" className="profile-hero__companion" />
       </Card>
 
       <Card radius="lg" padding="lg" className="card-stack">
@@ -219,19 +220,10 @@ export function ProfilePage() {
       </Card>
 
       <Card radius="lg" padding="lg" className="companion-entry">
-        <div className="companion-entry__mascot" aria-hidden="true">
-          <Companion
-            mood="happy"
-            size="md"
-            characterId={companionProfile.characterId}
-            appearance={companionProfile.appearance}
-            animated={companionProfile.interactionSettings.animationsEnabled}
-          />
-        </div>
         <div className="companion-entry__text">
           <p className="eyebrow">Your companion</p>
           <h2 id="profile-companion-title" className="section-title">
-            {companionProfile.name} keeps you company
+            {companionProfile.name}
           </h2>
           <p className="companion-entry__desc">
             Character, personality, memories and boundaries — all in Companion Studio.

@@ -1,6 +1,6 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    ToDoom — Companion (Momo)
-   Mascot · Speech bubble · Inline moment · Desktop panel
+   Original SVG mascot · Non-verbal gestures, expressions and held props
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -546,464 +546,700 @@
 }
 
 /* --------------------------------------------------------------------------
-   Speech bubble
+   Shared gesture + prop language
+   Every page drives the same SVG parts through [data-gesture] / [data-prop].
    -------------------------------------------------------------------------- */
-.companion-bubble {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 14px 12px 12px 16px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-xs);
-  transition:
-    background-color var(--duration-base) ease,
-    border-color var(--duration-base) ease;
+.companion__eyes {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
-.companion-bubble[data-tail='left'] {
-  border-bottom-left-radius: 6px;
+.companion__face[data-active='true'] .companion__eyes {
+  animation: companion-blink 5.4s var(--ease-in-out) infinite;
 }
 
-.companion-bubble__top {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
+.companion__zzz {
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
 }
 
-.companion-bubble__message {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: var(--text-body-sm);
-  font-weight: var(--weight-medium);
-  line-height: 1.55;
-  color: var(--color-text);
+.companion__zzz path {
+  fill: none;
+  stroke: var(--companion-face);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.companion-bubble__dismiss.icon-btn {
-  width: 26px;
-  height: 26px;
-  margin: -4px -4px 0 0;
-  border-radius: 8px;
-  color: var(--color-text-subtle);
-}
-
-.companion-bubble__expand {
-  display: grid;
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  transition:
-    grid-template-rows 220ms var(--ease-out),
-    visibility 0s linear 220ms;
-}
-
-.companion-bubble[data-expanded='true'] .companion-bubble__expand {
-  grid-template-rows: 1fr;
-  visibility: visible;
-  transition:
-    grid-template-rows 220ms var(--ease-out),
-    visibility 0s linear 0s;
-}
-
-.companion-bubble__expand-inner {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.companion-bubble__detail {
-  padding-top: 2px;
-  font-size: var(--text-supporting);
-  line-height: 1.6;
-  color: var(--color-text-muted);
-}
-
-.companion-bubble__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  width: fit-content;
-  padding: 2px 0;
-  border-radius: 6px;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  color: var(--color-accent-strong);
-  transition: color var(--duration-fast) ease;
-}
-
-.companion-bubble__chevron {
-  transition: transform var(--duration-base) var(--ease-out);
-}
-
-.companion-bubble[data-expanded='true'] .companion-bubble__chevron {
-  transform: rotate(180deg);
-}
-
-@media (hover: hover) {
-  .companion-bubble__toggle:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-}
-
-.companion-bubble__footer {
-  margin-top: 2px;
-}
-
-/* --------------------------------------------------------------------------
-   Inline companion moment
-   -------------------------------------------------------------------------- */
-.companion-moment {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.companion-moment--stacked {
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.companion-moment__mascot {
-  position: relative;
-  z-index: 1;
-  flex: none;
-}
-
-.companion-moment--row .companion-moment__mascot {
-  margin-bottom: -2px;
-}
-
-.companion-moment__bubble {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 580px;
+/* Held props */
+.companion__prop {
+  opacity: 0;
+  transform: scale(0.55);
+  transform-box: fill-box;
+  transform-origin: center;
   transition:
     opacity 180ms ease,
-    transform 200ms var(--ease-out);
+    transform 260ms var(--ease-spring);
+  pointer-events: none;
 }
 
-.companion-moment__bubble[data-state='closed'] {
-  opacity: 0;
-  transform: translateY(4px) scale(0.98);
+.companion[data-prop='dumbbell'] .companion__prop--dumbbell,
+.companion[data-prop='magnifier'] .companion__prop--magnifier,
+.companion[data-prop='gift'] .companion__prop--gift {
+  opacity: 1;
+  transform: none;
 }
 
-.companion-moment--stacked .companion-moment__bubble {
-  width: 100%;
-  max-width: none;
+.companion__dumbbell-bar {
+  fill: var(--companion-face);
+  opacity: 0.72;
 }
 
-.companion-moment__bubble .companion-bubble {
-  flex: initial;
+.companion__dumbbell-weight {
+  fill: var(--companion-body-shade);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
 }
 
-.companion-reopen {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-end;
-  flex: none;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-accent-border);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-  font-family: var(--font-body);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  transition:
-    border-color var(--duration-fast) ease,
-    transform var(--duration-fast) var(--ease-out);
+.companion__magnifier-lens {
+  fill: color-mix(in srgb, var(--color-surface-raised) 72%, transparent);
+  stroke: var(--companion-accent, var(--companion-leaf));
+  stroke-width: 3.2;
 }
 
-.companion-reopen:active {
-  transform: scale(0.96);
+.companion__magnifier-handle {
+  fill: none;
+  stroke: var(--companion-body-shade);
+  stroke-width: 5;
+  stroke-linecap: round;
 }
 
-@media (hover: hover) {
-  .companion-reopen:hover {
-    border-color: var(--color-accent-strong);
+.companion__gift-box {
+  fill: var(--companion-accent, var(--companion-leaf));
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
+.companion__gift-lid {
+  fill: color-mix(in srgb, var(--companion-accent, var(--companion-leaf)) 78%, var(--color-surface));
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+}
+
+.companion__gift-ribbon,
+.companion__gift-bow {
+  fill: var(--companion-spark);
+}
+
+.companion__gift-bow {
+  stroke: var(--color-surface);
+  stroke-width: 1.1;
+}
+
+/* Looking around + side-eye */
+.companion[data-gesture='look-around'] .companion__face[data-active='true'] .companion__eyes,
+.companion[data-gesture='peek'] .companion__face[data-active='true'] .companion__eyes {
+  animation: companion-look 4.2s ease-in-out infinite;
+}
+
+.companion[data-gesture='side-eye'] .companion__face[data-active='true'] .companion__eyes {
+  animation: companion-side-eye 2.8s ease-in-out infinite;
+}
+
+.companion[data-gesture='side-eye'] .companion__character {
+  animation: companion-side-eye-body 2.8s ease-in-out infinite;
+}
+
+.companion[data-gesture='side-eye'] .companion__arm--left {
+  transform: rotate(10deg);
+}
+
+.companion[data-gesture='side-eye'] .companion__arm--right {
+  transform: rotate(-20deg);
+}
+
+/* Wave */
+.companion[data-gesture='wave'] .companion__character {
+  animation: companion-wave-body 1.9s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='wave'] .companion__arm--right {
+  transform: rotate(-78deg);
+  animation: companion-wave-arm 0.72s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='wave'] .companion__arm--left {
+  transform: rotate(-18deg);
+}
+
+/* Stretch */
+.companion[data-gesture='stretch'] .companion__character {
+  animation: companion-stretch 2.8s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='stretch'] .companion__arm--left {
+  transform: rotate(82deg);
+}
+
+.companion[data-gesture='stretch'] .companion__arm--right {
+  transform: rotate(-82deg);
+}
+
+/* Sitting */
+.companion[data-gesture='sit'] .companion__character {
+  animation: companion-sit 6.4s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='sit'] .companion__arm--left {
+  transform: rotate(-18deg);
+}
+
+.companion[data-gesture='sit'] .companion__arm--right {
+  transform: rotate(18deg);
+}
+
+/* Peek (paired with page CSS that tucks the lower body behind a card) */
+.companion[data-gesture='peek'] .companion__character {
+  animation: companion-peek 4.8s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='peek'] .companion__arm--left {
+  transform: rotate(0deg);
+}
+
+.companion[data-gesture='peek'] .companion__arm--right {
+  transform: rotate(22deg);
+}
+
+/* Peeking while lifting a tiny dumbbell over the card edge */
+.companion[data-gesture='peek'][data-prop='dumbbell'] .companion__arm--left {
+  transform: rotate(30deg);
+  animation: companion-peek-lift 3.6s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='peek'][data-prop='dumbbell'] .companion__prop--dumbbell {
+  transform: translate(3px, -10px) rotate(-28deg);
+}
+
+/* Sleep */
+.companion[data-gesture='sleep'] .companion__character {
+  animation: companion-sleep 8s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='sleep'] .companion__arm--left {
+  transform: rotate(-18deg);
+}
+
+.companion[data-gesture='sleep'] .companion__arm--right {
+  transform: rotate(18deg);
+}
+
+.companion[data-gesture='sleep'] .companion__zzz {
+  opacity: 0.85;
+  animation: companion-zzz 3.4s ease-in-out infinite;
+}
+
+.companion[data-gesture='sleep'] .companion__face[data-active='true'] .companion__eyes {
+  animation: none;
+}
+
+/* Celebrate */
+.companion[data-gesture='celebrate'] .companion__character {
+  animation: companion-bounce 1.05s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='celebrate'] .companion__shadow {
+  animation-duration: 1.05s;
+}
+
+.companion[data-gesture='celebrate'] .companion__arm--left {
+  transform: rotate(54deg);
+  animation: companion-cheer-arm-left 0.5s var(--ease-in-out) infinite alternate;
+}
+
+.companion[data-gesture='celebrate'] .companion__arm--right {
+  transform: rotate(-54deg);
+  animation: companion-cheer-arm-right 0.5s var(--ease-in-out) infinite alternate;
+}
+
+.companion[data-gesture='celebrate'] .companion__sparks {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.companion[data-gesture='celebrate'] .companion__spark {
+  animation: companion-twinkle 1.2s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='celebrate'] .companion__spark--2 {
+  animation-delay: -0.4s;
+}
+
+.companion[data-gesture='celebrate'] .companion__spark--3 {
+  animation-delay: -0.8s;
+}
+
+.companion[data-gesture='celebrate'] .companion__confetti {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: companion-confetti 1.4s var(--ease-in-out) infinite;
+}
+
+/* Cheer */
+.companion[data-gesture='cheer'] .companion__character {
+  animation: companion-cheer-body 0.95s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='cheer'] .companion__arm--left {
+  transform: rotate(58deg);
+  animation: companion-cheer-arm-left 0.46s var(--ease-in-out) infinite alternate;
+}
+
+.companion[data-gesture='cheer'] .companion__arm--right {
+  transform: rotate(-58deg);
+  animation: companion-cheer-arm-right 0.46s var(--ease-in-out) infinite alternate;
+}
+
+.companion[data-gesture='cheer'] .companion__sparks {
+  opacity: 0.78;
+  transform: scale(0.92);
+}
+
+/* Curious */
+.companion[data-gesture='curious'] .companion__character {
+  animation: companion-curious-float 4.8s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='curious'] .companion__face[data-active='true'] .companion__eyes {
+  animation: companion-look 4.2s ease-in-out infinite;
+}
+
+/* Surprised */
+.companion[data-gesture='surprised'] .companion__character {
+  animation: companion-surprise 1.5s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='surprised'] .companion__arm--left {
+  transform: rotate(22deg);
+}
+
+.companion[data-gesture='surprised'] .companion__arm--right {
+  transform: rotate(-22deg);
+}
+
+.companion[data-gesture='surprised'] .companion__face[data-active='true'] .companion__eyes {
+  animation: companion-pop-eyes 1.5s var(--ease-in-out) infinite;
+}
+
+/* Disappointed */
+.companion[data-gesture='disappointed'] .companion__character {
+  animation: companion-droop 4.8s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='disappointed'] .companion__arm--left {
+  transform: rotate(-52deg);
+}
+
+.companion[data-gesture='disappointed'] .companion__arm--right {
+  transform: rotate(52deg);
+}
+
+.companion[data-gesture='disappointed'] .companion__face[data-active='true'] .companion__eyes {
+  animation: none;
+}
+
+/* Holding an object */
+.companion[data-gesture='hold'] .companion__character {
+  animation: companion-hold 3.2s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='hold'] .companion__arm--left {
+  transform: rotate(9deg);
+}
+
+.companion[data-gesture='hold'] .companion__arm--right {
+  transform: rotate(-16deg);
+}
+
+.companion[data-gesture='hold'] .companion__prop--gift {
+  animation: companion-gift-bob 2.2s var(--ease-in-out) infinite;
+}
+
+/* Inspecting with magnifier */
+.companion[data-gesture='inspect'] .companion__character {
+  animation: companion-inspect 4.2s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='inspect'] .companion__arm--left {
+  transform: rotate(-30deg);
+}
+
+.companion[data-gesture='inspect'] .companion__arm--right {
+  transform: rotate(-42deg);
+}
+
+.companion[data-gesture='inspect'] .companion__prop--magnifier {
+  animation: companion-magnifier 2.8s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='inspect'] .companion__face[data-active='true'] .companion__eyes {
+  animation: companion-inspect-eyes 4.2s var(--ease-in-out) infinite;
+}
+
+/* Pointing */
+.companion[data-gesture='point'] .companion__character {
+  animation: companion-point-body 2.6s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='point'] .companion__arm--left {
+  transform: rotate(-30deg);
+}
+
+.companion[data-gesture='point'] .companion__arm--right {
+  transform: rotate(-6deg);
+  animation: companion-point-arm 1.1s var(--ease-in-out) infinite;
+}
+
+/* Thinking */
+.companion[data-gesture='think'] .companion__character {
+  animation: companion-think 7s var(--ease-in-out) infinite;
+}
+
+.companion[data-gesture='think'] .companion__arm--left {
+  transform: rotate(-30deg);
+}
+
+.companion[data-gesture='think'] .companion__arm--right {
+  transform: rotate(-62deg);
+}
+
+.companion[data-gesture='think'] .companion__think-cloud {
+  opacity: 1;
+  transform: none;
+}
+
+.companion[data-gesture='think'] .companion__cloud-dot {
+  animation: companion-dot 1.1s ease-in-out infinite;
+}
+
+.companion[data-gesture='think'] .companion__cloud-dot--2 {
+  animation-delay: 0.16s;
+}
+
+.companion[data-gesture='think'] .companion__cloud-dot--3 {
+  animation-delay: 0.32s;
+}
+
+@keyframes companion-blink-all {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.12);
   }
 }
 
-.companion-moment--stacked .companion-reopen {
-  align-self: center;
-}
-
-/* --------------------------------------------------------------------------
-   Desktop companion panel
-   -------------------------------------------------------------------------- */
-.companion-panel {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  height: 100dvh;
-  overflow-y: auto;
-  padding: var(--space-6) var(--space-4);
-  background: var(--color-bg);
-  border-left: 1px solid var(--color-border);
-  transition:
-    background-color var(--duration-slow) var(--ease-out),
-    border-color var(--duration-slow) var(--ease-out);
-}
-
-.companion-panel__inner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card-lg);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-}
-
-.companion-panel__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.companion-panel__identity {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.companion-panel__name {
-  font-family: var(--font-heading);
-  font-size: var(--text-section);
-  font-weight: var(--weight-extrabold);
-  line-height: 1.2;
-  letter-spacing: var(--tracking-snug);
-}
-
-.companion-panel__context {
-  margin-top: -8px;
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  color: var(--color-text-muted);
-}
-
-.companion-panel__stage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 196px;
-  border-radius: 20px;
-  background: var(--color-primary-soft);
-  border: 1px solid var(--color-primary-border);
-  overflow: hidden;
-  transition:
-    background-color var(--duration-slow) var(--ease-out),
-    border-color var(--duration-slow) var(--ease-out);
-}
-
-.companion-panel__stage .companion {
-  z-index: 1;
-  margin-top: 8px;
-}
-
-.companion-panel__orb {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 142px;
-  height: 142px;
-  border-radius: 50%;
-  background: var(--color-surface);
-  border: 1px solid var(--color-primary-border);
-  transform: translate(-50%, -48%);
-  opacity: 0.82;
-}
-
-.companion-panel__orb::after {
-  content: '';
-  position: absolute;
-  inset: -13px;
-  border-radius: 50%;
-  border: 1px dashed var(--color-accent-border);
-}
-
-.companion-panel__dot {
-  position: absolute;
-  border-radius: 50%;
-  background: var(--color-accent);
-  opacity: 0.6;
-}
-
-.companion-panel__dot--one {
-  top: 26px;
-  right: 30px;
-  width: 8px;
-  height: 8px;
-}
-
-.companion-panel__dot--two {
-  bottom: 30px;
-  left: 26px;
-  width: 5px;
-  height: 5px;
-  opacity: 0.45;
-}
-
-.companion-panel__dot--three {
-  top: 40px;
-  left: 32px;
-  width: 6px;
-  height: 6px;
-  background: var(--color-accent-strong);
-  opacity: 0.32;
-}
-
-.companion-panel__speech {
-  display: flex;
-  flex-direction: column;
-}
-
-.companion-panel__speech .companion-bubble {
-  flex: initial;
-}
-
-.companion-panel__speech .companion-reopen {
-  align-self: center;
-}
-
-.companion-panel__prompts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.companion-panel__prompts-label {
-  font-size: var(--text-micro);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.companion-panel__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.companion-chip {
-  padding: 7px 11px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font-family: var(--font-body);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-medium);
-  line-height: 1.2;
-  transition:
-    background-color var(--duration-fast) ease,
-    border-color var(--duration-fast) ease,
-    color var(--duration-fast) ease,
-    transform var(--duration-fast) var(--ease-out);
-}
-
-.companion-chip:active:not(:disabled) {
-  transform: scale(0.96);
-}
-
-.companion-chip[aria-pressed='true'] {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent-border);
-  color: var(--color-accent-strong);
-  font-weight: var(--weight-semibold);
-}
-
-.companion-chip:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-@media (hover: hover) {
-  .companion-chip:hover:not(:disabled) {
-    border-color: var(--color-accent-strong);
-    color: var(--color-text);
+@keyframes companion-look {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(4px);
+  }
+  48% {
+    transform: translateX(0);
+  }
+  70% {
+    transform: translateX(-4px);
   }
 }
 
-.companion-panel__footnote {
-  font-size: var(--text-micro);
-  line-height: 1.5;
-  color: var(--color-text-subtle);
+@keyframes companion-side-eye {
+  0%,
+  18%,
+  100% {
+    transform: translateX(0);
+  }
+  30%,
+  68% {
+    transform: translateX(-5px);
+  }
+  82% {
+    transform: translateX(0);
+  }
 }
 
-.tutorial-callout {
-  display: grid;
-  gap: var(--space-3);
-  border-color: var(--color-primary-border);
-  background: var(--color-surface-raised);
+@keyframes companion-side-eye-body {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  30%,
+  70% {
+    transform: rotate(-2deg) translateY(1px);
+  }
 }
 
-.tutorial-callout__top,
-.tutorial-callout__actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+@keyframes companion-wave-body {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  50% {
+    transform: rotate(2deg) translateY(-2px);
+  }
 }
 
-.tutorial-callout__top h2 {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: var(--text-section);
+@keyframes companion-wave-arm {
+  0%,
+  100% {
+    transform: rotate(-72deg);
+  }
+  50% {
+    transform: rotate(-108deg);
+  }
 }
 
-.tutorial-callout > p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-normal);
+@keyframes companion-stretch {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  45% {
+    transform: translateY(-7px) scaleY(1.045);
+  }
+  60% {
+    transform: translateY(-5px) scaleY(1.03);
+  }
 }
 
-.tutorial-callout__dismiss {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-pill);
-  color: var(--color-text-muted);
+@keyframes companion-sit {
+  0%,
+  100% {
+    transform: translateY(6px) scaleY(0.985);
+  }
+  50% {
+    transform: translateY(4px) scaleY(1);
+  }
 }
 
-.tutorial-callout__actions {
-  justify-content: flex-end;
+@keyframes companion-peek {
+  0%,
+  100% {
+    transform: translateY(9px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(6px) rotate(1deg);
+  }
 }
 
-[data-tutorial-highlight='true'] {
-  position: relative;
-  z-index: 1;
-  outline: 3px solid var(--color-focus);
-  outline-offset: 4px;
-  scroll-margin-block: var(--space-6);
+@keyframes companion-peek-lift {
+  0%,
+  100% {
+    transform: rotate(24deg);
+  }
+  50% {
+    transform: rotate(36deg);
+  }
 }
 
-/* Text targets (page titles, section headings) should not get a boxed outline;
-   the highlight keeps its stacking and scroll behaviour only. */
-[data-tutorial-highlight='true']:is(h1, h2, h3, h4, h5, h6) {
-  outline: none;
+@keyframes companion-sleep {
+  0%,
+  100% {
+    transform: translateY(7px) scale(0.985);
+  }
+  50% {
+    transform: translateY(5px) scale(0.995);
+  }
 }
 
-@media (max-width: 480px) {
-  .tutorial-callout__actions {
-    justify-content: space-between;
+@keyframes companion-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(5px, -8px);
+  }
+}
+
+@keyframes companion-confetti {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-5px) rotate(14deg);
+    opacity: 1;
+  }
+}
+
+@keyframes companion-cheer-body {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-8px);
+  }
+  62% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes companion-cheer-arm-left {
+  from {
+    transform: rotate(40deg);
+  }
+  to {
+    transform: rotate(68deg);
+  }
+}
+
+@keyframes companion-cheer-arm-right {
+  from {
+    transform: rotate(-40deg);
+  }
+  to {
+    transform: rotate(-68deg);
+  }
+}
+
+@keyframes companion-curious-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+
+@keyframes companion-surprise {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  12% {
+    transform: translateY(-8px) scale(1.045);
+  }
+  24% {
+    transform: translateY(0) scale(0.985);
+  }
+  36% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes companion-pop-eyes {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.12);
+  }
+  30% {
+    transform: scale(1);
+  }
+}
+
+@keyframes companion-droop {
+  0%,
+  100% {
+    transform: translateY(4px) scaleY(0.975);
+  }
+  50% {
+    transform: translateY(6px) scaleY(0.965);
+  }
+}
+
+@keyframes companion-hold {
+  0%,
+  100% {
+    transform: translateY(1px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes companion-gift-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(2deg);
+  }
+}
+
+@keyframes companion-inspect {
+  0%,
+  100% {
+    transform: translateY(1px) rotate(2.5deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(4deg);
+  }
+}
+
+@keyframes companion-magnifier {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(-4px, -3px) rotate(-6deg);
+  }
+}
+
+@keyframes companion-inspect-eyes {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(2px, 1px);
+  }
+}
+
+@keyframes companion-point-body {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(-1.5deg);
+  }
+}
+
+@keyframes companion-point-arm {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  45%,
+  60% {
+    transform: rotate(-14deg);
+  }
+}
+
+@keyframes companion-think {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(1deg);
   }
 }

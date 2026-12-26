@@ -1,51 +1,26 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { getCompanionPanel } from '../data/companion'
 import { FloatingDock } from '../components/navigation/FloatingDock'
 import { MobileTopBar } from '../components/navigation/MobileTopBar'
 import { Sidebar } from '../components/navigation/Sidebar'
 import { TabletRail } from '../components/navigation/TabletRail'
-import { CompanionPanel } from '../components/companion/CompanionPanel'
-import { MomoPresence } from '../components/companion/MomoPresence'
 import { ThemeDialog } from '../components/theme/ThemeDialog'
 import { usePreviewData } from '../state/preview-data'
-import { addCalendarDays, isHabitScheduledOn } from '../domain/habits/scheduling'
 
 /**
  * Responsive application frame:
- *  - Mobile  (<768px):  top bar, single column, floating dock, inline companion moments
- *  - Tablet  (768–1199): compact icon rail, single workspace column, inline companion moments
- *  - Desktop (>=1200):  sidebar 240px, workspace, contextual companion panel on the right
- *                       for routes that declare one (Home, Growth)
+ *  - Mobile  (<768px):  top bar, single column, floating dock
+ *  - Tablet  (768–1199): compact icon rail, single workspace column
+ *  - Desktop (>=1200):  sidebar 240px and the page workspace
+ *
+ * Momo lives inside each page's own layout as a contextual, non-verbal
+ * presence rather than in a global panel or floating overlay.
  */
 export function AppShell() {
   const location = useLocation()
-  const { error, setError, profile, habits, todayTasks, completions, todayKey, ready, emitCompanionEvent } = usePreviewData()
+  const { error, setError, todayKey, ready, emitCompanionEvent } = usePreviewData()
   const [themeDialogOpen, setThemeDialogOpen] = useState(false)
   const openedPlanDate = useRef<string | null>(null)
-  const basePanel = getCompanionPanel(location.pathname)
-  const completedToday = completions.filter((item) => item.scheduledDate === todayKey && item.status === 'completed').length
-  const scheduledToday = habits.filter((habit) => isHabitScheduledOn(habit, todayKey, profile?.timezone)).length
-  const completedTasks = todayTasks.filter((task) => task.status === 'completed').length
-  const panelConfig = basePanel && location.pathname === '/home'
-    ? {
-        ...basePanel,
-        context: `${completedToday + completedTasks} of ${scheduledToday + todayTasks.length} planned activities kept`,
-        message: completedToday + completedTasks === 0
-          ? `Welcome${profile?.displayName ? `, ${profile.displayName}` : ''}. Start small today.`
-          : completedToday + completedTasks === scheduledToday + todayTasks.length
-            ? 'Everything planned is done. Lovely.'
-            : `${completedToday + completedTasks} small ${completedToday + completedTasks === 1 ? 'win' : 'wins'} today.`,
-        detail: 'Perfect isn’t required for today to count.',
-      }
-    : basePanel && location.pathname === '/growth'
-      ? {
-          ...basePanel,
-          context: `${completions.filter((item) => item.scheduledDate >= addCalendarDays(todayKey, -29) && item.scheduledDate <= todayKey && item.status !== 'skipped').length} saved habit actions in the last 30 days`,
-          message: 'Patterns from your last 30 days.',
-          detail: 'Scheduled habits only — not a score.',
-        }
-      : basePanel
 
   // Reset scroll position on route change.
   useEffect(() => {
@@ -63,7 +38,7 @@ export function AppShell() {
   }, [ready, location.pathname, todayKey, emitCompanionEvent])
 
   return (
-    <div className="app-shell" data-panel={panelConfig ? 'true' : 'false'}>
+    <div className="app-shell">
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -83,10 +58,7 @@ export function AppShell() {
         </main>
       </div>
 
-      {panelConfig && <CompanionPanel config={panelConfig} />}
-
       <FloatingDock />
-      <MomoPresence />
       <ThemeDialog open={themeDialogOpen} onClose={() => setThemeDialogOpen(false)} />
     </div>
   )

@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, CalendarDays, Check, ListChecks, Plus, X } from 'lucide-react'
+import { useMemo, useState, type FormEvent } from 'react'
+import { ArrowRight, CalendarDays, Check, ListChecks, Plus } from 'lucide-react'
 import { Badge } from '../components/ui/Badge'
 import { Button, ButtonLink } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { CompanionMoment } from '../components/companion/CompanionMoment'
-import { Companion } from '../components/companion/Companion'
-import type { CompanionMood } from '../components/companion/moods'
+import { PageCompanion } from '../components/companion/PageCompanion'
 import { HabitCard } from '../components/habits/HabitCard'
 import { TaskCard } from '../components/habits/TaskCard'
 import { HabitFormDialog } from '../components/habits/HabitFormDialog'
@@ -21,12 +19,6 @@ import { isHabitScheduledOn } from '../domain/habits/scheduling'
 import { getHabitCompletionAction } from '../domain/habits/progress'
 import type { DailyReflection, Habit, Task } from '../domain/habits/types'
 import type { ReflectionDraft } from '../state/preview-data'
-
-function latestBy<T extends { id: string; createdAt: string }>(items: readonly T[]): T | undefined {
-  let best: T | undefined
-  for (const item of items) if (!best || item.createdAt > best.createdAt) best = item
-  return best
-}
 
 const HERO_STARS = [
   { top: '12%', left: '18%', size: 3, delay: '0s' },
@@ -93,12 +85,12 @@ function DailyReflectionCard({
 
 export function HomePage() {
   const now = useNow()
+  const isCompact = useMediaQuery('(max-width: 767px)')
   const {
     ready, setError, habits, tasks, todayTasks, completions, profile, todayKey,
     completedHabits, totalHabits, completedTasks, totalTasks,
     toggleHabit, toggleTask, saveHabit, saveTask, deleteTask, reorderTask,
     recordHabit, undoHabit, reflections, saveReflection,
-    companionProfile, companionInteractions, rewardTransactions, dismissCompanionInteraction,
   } = usePreviewData()
   const [habitDialog, setHabitDialog] = useState(false)
   const [taskDialog, setTaskDialog] = useState(false)
@@ -107,69 +99,6 @@ export function HomePage() {
   const [progressHabit, setProgressHabit] = useState<Habit | undefined>()
   const [noteHabit, setNoteHabit] = useState<Habit | undefined>()
   const [deletingTask, setDeletingTask] = useState<Task | undefined>()
-  const [heroBubble, setHeroBubble] = useState<{ key: string; message: string; mood: CompanionMood; interactionId?: string } | null>(null)
-  const [heroXp, setHeroXp] = useState<{ key: string; amount: number } | null>(null)
-  const [heroBurstMood, setHeroBurstMood] = useState<CompanionMood | null>(null)
-  const heroPrimedRef = useRef(false)
-  const heroSeenInteractionRef = useRef<string | null>(null)
-  const heroSeenTxRef = useRef<string | null>(null)
-  const heroBubbleTimerRef = useRef<number | undefined>(undefined)
-  const heroBurstTimerRef = useRef<number | undefined>(undefined)
-  const heroXpTimerRef = useRef<number | undefined>(undefined)
-
-  const latestHeroInteraction = useMemo(() => latestBy(companionInteractions), [companionInteractions])
-  const latestHeroTx = useMemo(() => latestBy(rewardTransactions), [rewardTransactions])
-
-  useEffect(() => {
-    if (!ready || heroPrimedRef.current) return
-    heroPrimedRef.current = true
-    heroSeenInteractionRef.current = latestHeroInteraction?.id ?? null
-    heroSeenTxRef.current = latestHeroTx?.id ?? null
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready])
-
-  useEffect(() => {
-    if (!heroPrimedRef.current || !latestHeroInteraction) return
-    if (heroSeenInteractionRef.current === latestHeroInteraction.id) return
-    heroSeenInteractionRef.current = latestHeroInteraction.id
-    if (latestHeroInteraction.dismissedAt) return
-    window.clearTimeout(heroBubbleTimerRef.current)
-    window.clearTimeout(heroBurstTimerRef.current)
-    // oxlint-disable-next-line react/set-state-in-effect
-    setHeroBurstMood(latestHeroInteraction.expression)
-    // oxlint-disable-next-line react/set-state-in-effect
-    setHeroBubble({ key: latestHeroInteraction.id, message: latestHeroInteraction.message, mood: latestHeroInteraction.expression, interactionId: latestHeroInteraction.id })
-    heroBurstTimerRef.current = window.setTimeout(() => setHeroBurstMood(null), 2800)
-    heroBubbleTimerRef.current = window.setTimeout(() => setHeroBubble(null), 6000)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestHeroInteraction])
-
-  useEffect(() => {
-    if (!heroPrimedRef.current || !latestHeroTx) return
-    if (heroSeenTxRef.current === latestHeroTx.id) return
-    heroSeenTxRef.current = latestHeroTx.id
-    window.clearTimeout(heroXpTimerRef.current)
-    window.clearTimeout(heroBurstTimerRef.current)
-    if (latestHeroTx.amount > 0) {
-      // oxlint-disable-next-line react/set-state-in-effect
-      setHeroXp({ key: latestHeroTx.id, amount: latestHeroTx.amount })
-      // oxlint-disable-next-line react/set-state-in-effect
-      setHeroBurstMood('happy')
-      heroXpTimerRef.current = window.setTimeout(() => setHeroXp(null), 2400)
-      heroBurstTimerRef.current = window.setTimeout(() => setHeroBurstMood(null), 2800)
-    } else if (latestHeroTx.amount < 0) {
-      // oxlint-disable-next-line react/set-state-in-effect
-      setHeroBurstMood('supportive')
-      heroBurstTimerRef.current = window.setTimeout(() => setHeroBurstMood(null), 2000)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestHeroTx])
-
-  useEffect(() => () => {
-    window.clearTimeout(heroBubbleTimerRef.current)
-    window.clearTimeout(heroBurstTimerRef.current)
-    window.clearTimeout(heroXpTimerRef.current)
-  }, [])
 
   const scheduledHabits = useMemo(
     () => habits.filter((habit) => isHabitScheduledOn(habit, todayKey, profile?.timezone)),
@@ -186,11 +115,6 @@ export function HomePage() {
   const greeting = currentGreeting(now, profile?.timezone)
   const name = profile?.displayName?.trim()
   const heroTitle = `${greeting}${name ? `, ${name}` : ''}.`
-  const companionMessage =
-    allDone ? 'Plan complete — look at you!' :
-      completedHabits + completedTasks === 0 ? 'Welcome. Start small today.' :
-        completedHabits + completedTasks === 1 ? 'First win of the day!' :
-          'Another small win.'
   const firstCompletedHabit = scheduledHabits.find((habit) =>
     completions.some((record) => record.habitId === habit.id && record.scheduledDate === todayKey && record.status === 'completed'),
   )
@@ -201,33 +125,14 @@ export function HomePage() {
       ? `Finished ${firstCompletedTask.title}`
       : null
   const heroHour = Number(new Intl.DateTimeFormat('en', { hour: '2-digit', hourCycle: 'h23', timeZone: profile?.timezone }).format(now))
-  const heroMood: CompanionMood = heroBubble?.mood ?? heroBurstMood
-    ?? (allDone ? 'celebrating' : completedHabits + completedTasks > 0 ? 'happy' : heroHour >= 21 || heroHour < 5 ? 'sleepy' : 'idle')
-  const companionName = companionProfile.name || 'Momo'
-  const dismissHeroBubble = () => {
-    window.clearTimeout(heroBubbleTimerRef.current)
-    setHeroBubble(null)
-    if (heroBubble?.interactionId) {
-      void dismissCompanionInteraction(heroBubble.interactionId).catch((cause: unknown) =>
-        setError(cause instanceof Error ? cause.message : 'Could not dismiss that message.'))
-    }
-  }
-  const toggleHeroMomo = () => {
-    if (heroBubble) {
-      dismissHeroBubble()
-      return
-    }
-    if (companionProfile.interactionSettings.muted) return
-    if (latestHeroInteraction && !latestHeroInteraction.dismissedAt) {
-      window.clearTimeout(heroBubbleTimerRef.current)
-      setHeroBubble({ key: `tap:${latestHeroInteraction.id}:${Date.now()}`, message: latestHeroInteraction.message, mood: latestHeroInteraction.expression, interactionId: latestHeroInteraction.id })
-      heroBubbleTimerRef.current = window.setTimeout(() => setHeroBubble(null), 6000)
-      return
-    }
-    window.clearTimeout(heroBubbleTimerRef.current)
-    setHeroBubble({ key: `tap:home:${Date.now()}`, message: companionMessage, mood: allDone ? 'celebrating' : completedHabits + completedTasks ? 'happy' : 'idle' })
-    heroBubbleTimerRef.current = window.setTimeout(() => setHeroBubble(null), 6000)
-  }
+  const isNight = heroHour >= 21 || heroHour < 5
+  const companionContext = allDone
+    ? 'complete'
+    : isNight
+      ? 'night'
+      : completedHabits + completedTasks > 0
+        ? 'active'
+        : undefined
 
   const editHabit = (habit: Habit) => {
     setEditingHabit(habit)
@@ -362,26 +267,9 @@ export function HomePage() {
             </p>
           </div>
 
-          {heroBubble && (
-            <div className="home-hero__bubble" role="status">
-              <p aria-live="polite">{heroBubble.message}</p>
-              <button type="button" className="home-hero__bubble-dismiss" onClick={dismissHeroBubble} aria-label={`Dismiss message from ${companionName}`}>
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
+          {isCompact && (
+            <PageCompanion page="home" context={companionContext} className="home-hero__companion" />
           )}
-          {heroXp && companionProfile.interactionSettings.animationsEnabled && (
-            <span key={heroXp.key} className="home-hero__xp" aria-hidden="true">+{heroXp.amount} XP</span>
-          )}
-          <button
-            type="button"
-            className="home-hero__momo"
-            onClick={toggleHeroMomo}
-            aria-label={heroBubble ? `Hide ${companionName}'s message` : `Ask ${companionName}`}
-            aria-expanded={Boolean(heroBubble)}
-          >
-            <Companion mood={heroMood} size="lg" characterId={companionProfile.characterId} appearance={companionProfile.appearance} animated={companionProfile.interactionSettings.animationsEnabled} alt="" />
-          </button>
 
           <div className="home-hero__progress">
             <ProgressRing value={overallProgress} max={100} size={62} stroke={7} label={`Overall daily progress ${overallProgress} percent`}>
@@ -407,7 +295,7 @@ export function HomePage() {
           <p className="home-greeting__sub m-hide">Become someone you’re proud of — one small, steady step at a time.</p>
         </div>
         <div className="home-greeting__companion">
-          <CompanionMoment mood={allDone ? 'celebrating' : completedHabits + completedTasks ? 'happy' : 'idle'} message={companionMessage} detail="A small step is enough to begin." dismissLabel="Dismiss greeting from Momo" className="home-moment" />
+          {!isCompact && <PageCompanion page="home" context={companionContext} />}
         </div>
       </header>
 

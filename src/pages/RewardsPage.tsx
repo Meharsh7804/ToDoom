@@ -5,7 +5,7 @@ import { Button, ButtonLink } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { SectionHeader } from '../components/ui/SectionHeader'
-import { Companion } from '../components/companion/Companion'
+import { PageCompanion } from '../components/companion/PageCompanion'
 import { ACHIEVEMENTS, COLLECTIBLES, QUEST_DEFINITIONS } from '../domain/progression/catalog'
 import { createQuestInstance, getLevelState, getTotalGrowthPoints, getWorldStage } from '../domain/progression/engine'
 import { localDateKey } from '../domain/habits/scheduling'
@@ -32,7 +32,6 @@ function conditionLabel(condition: (typeof COLLECTIBLES)[number]['unlockConditio
 
 export function RewardsPage() {
   const {
-    companionProfile,
     progressionProfile,
     rewardTransactions,
     levelHistory,
@@ -128,18 +127,17 @@ export function RewardsPage() {
         </Card>
 
         <Card radius="lg" padding="lg" className="progression-daily">
-          <p className="eyebrow">Today, at your pace</p>
-          <strong className="progression-daily__points">{todayPoints >= 0 ? '+' : ''}{todayPoints} <span>Growth Points</span></strong>
-          <p>{habitActionsToday} habit {habitActionsToday === 1 ? 'action' : 'actions'} recorded and {completedTasksToday} {completedTasksToday === 1 ? 'task' : 'tasks'} completed today.</p>
-          <div className="progression-daily__companion">
-            <Companion
-              mood={todayPoints > 0 ? 'happy' : 'idle'}
-              size="sm"
-              characterId={companionProfile.characterId}
-              appearance={companionProfile.appearance}
-              animated={companionProfile.interactionSettings.animationsEnabled}
+          <div className="progression-daily__head">
+            <div className="progression-daily__main">
+              <p className="eyebrow">Today, at your pace</p>
+              <strong className="progression-daily__points">{todayPoints >= 0 ? '+' : ''}{todayPoints} <span>Growth Points</span></strong>
+              <p>{habitActionsToday} habit {habitActionsToday === 1 ? 'action' : 'actions'} recorded and {completedTasksToday} {completedTasksToday === 1 ? 'task' : 'tasks'} completed today.</p>
+            </div>
+            <PageCompanion
+              page="rewards"
+              context={todayPoints > 0 ? 'complete' : 'quiet'}
+              className="progression-daily__companion"
             />
-            <span>{todayPoints > 0 ? `${companionProfile.name} is celebrating with you.` : 'A quiet day counts too.'}</span>
           </div>
           <div className="progression-weekly-summary">
             <strong>{weeklyPoints >= 0 ? '+' : ''}{weeklyPoints} this week</strong>

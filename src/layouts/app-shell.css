@@ -13,11 +13,6 @@
   transition: background-color var(--duration-slow) var(--ease-out);
 }
 
-/* The desktop companion panel is only rendered at desktop widths. */
-.companion-panel {
-  display: none;
-}
-
 .app-shell__workspace {
   display: flex;
   flex-direction: column;
@@ -105,10 +100,6 @@
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   }
 
-  .app-shell[data-panel='true'] {
-    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--panel-width);
-  }
-
   .app-shell__main {
     padding: var(--space-8) var(--space-8) var(--space-12);
   }
@@ -116,9 +107,5 @@
   .app-shell__page {
     max-width: var(--page-max);
     margin-inline: auto;
-  }
-
-  .app-shell .companion-panel {
-    display: block;
   }
 }

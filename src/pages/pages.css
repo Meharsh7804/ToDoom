@@ -224,13 +224,6 @@
   }
 }
 
-/* On desktop, Home's companion lives in the right-hand panel instead. */
-@media (min-width: 1200px) {
-  .home-greeting__companion {
-    display: none;
-  }
-}
-
 /* --------------------------------------------------------------------------
    Habits
    -------------------------------------------------------------------------- */
@@ -240,6 +233,17 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   min-width: 0;
+  max-width: 100%;
+}
+
+/* Flex children default to min-width: auto, which lets the search field and
+   horizontal chip strips report their full intrinsic width and push the page
+   wider than the viewport. Bound every child to the toolbar instead. */
+.habits-toolbar > * {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* On wider containers the search field and the filter chips share one row. */
@@ -249,15 +253,19 @@
     align-items: center;
   }
 
-  .habit-search {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 240px;
-    max-width: none;
+  .habits-toolbar > * {
+    width: auto;
+  }
+
+  .habits-toolbar .habit-search {
+    flex: 1 1 240px;
+    min-width: 160px;
+    max-width: 420px;
   }
 
   .habits-toolbar > .filter-chips {
     flex: 0 1 auto;
+    max-width: 100%;
   }
 }
 
@@ -265,6 +273,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .filter-chip {
@@ -559,13 +569,6 @@
   color: var(--color-text-muted);
 }
 
-/* On desktop, Growth's companion lives in the right-hand panel instead. */
-@media (min-width: 1200px) {
-  .growth-companion {
-    display: none;
-  }
-}
-
 /* --------------------------------------------------------------------------
    Rewards
    -------------------------------------------------------------------------- */
@@ -696,21 +699,6 @@
   gap: var(--space-3);
 }
 
-.companion-entry__mascot {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 108px;
-  height: 96px;
-  border-radius: 20px;
-  background: var(--color-primary-soft);
-  border: 1px solid var(--color-primary-border);
-  overflow: hidden;
-  transition:
-    background-color var(--duration-slow) var(--ease-out),
-    border-color var(--duration-slow) var(--ease-out);
-}
-
 .companion-entry__text {
   display: flex;
   flex-direction: column;
@@ -729,6 +717,7 @@
   .companion-entry {
     flex-direction: row;
     align-items: center;
+    justify-content: space-between;
     gap: var(--space-4);
   }
 

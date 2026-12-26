@@ -62,19 +62,6 @@
   color: var(--color-text-muted);
 }
 
-.progression-daily__companion {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 48px;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  line-height: 1.4;
-}
-
 .progression-weekly-summary {
   display: flex;
   justify-content: space-between;

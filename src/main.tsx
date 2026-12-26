@@ -20,6 +20,7 @@ import './pages/pages.css'
 import './pages/progression.css'
 import './pages/world.css'
 import './styles/mobile.css'
+import './components/companion/presence.css'
 
 import App from './App'
 

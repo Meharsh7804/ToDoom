@@ -6,7 +6,9 @@ import { AppProvider, useApp } from './AppContext'
 
 const mockState = vi.hoisted(() => ({
   localData: null as unknown,
+  accountLocalData: null as unknown,
   remoteData: null as unknown,
+  remoteError: null as unknown,
   user: null as unknown,
   replaceAll: vi.fn(),
   saveLocalStore: vi.fn(),
@@ -23,7 +25,10 @@ vi.mock('../lib/firebase', () => ({
 vi.mock('../services/storageService', () => {
   const createApi = (mode: 'firebase' | 'local') => ({
     mode,
-    loadAll: async () => mode === 'firebase' ? mockState.remoteData : mockState.localData,
+    loadAll: async () => {
+      if (mode === 'firebase' && mockState.remoteError) throw mockState.remoteError
+      return mode === 'firebase' ? mockState.remoteData : mockState.localData
+    },
     saveHabit: vi.fn(),
     deleteHabit: vi.fn(),
     saveLog: vi.fn(),
@@ -40,7 +45,7 @@ vi.mock('../services/storageService', () => {
 
   return {
     getStorage: (userId: string | null) => createApi(userId ? 'firebase' : 'local'),
-    loadLocalStore: () => mockState.localData,
+    loadLocalStore: (key?: string) => key ? mockState.accountLocalData : mockState.localData,
     saveLocalStore: mockState.saveLocalStore,
     clearLocalStore: vi.fn(),
     makeSeedHabits: vi.fn(),
@@ -52,8 +57,13 @@ vi.mock('../services/storageService', () => {
 })
 
 function HabitList() {
-  const { habits, ready } = useApp()
-  return <div>{ready ? habits.map((habit) => <p key={habit.id}>{habit.name}</p>) : 'Loading'}</div>
+  const { habits, ready, storageMode } = useApp()
+  return (
+    <div>
+      <output data-testid="storage-mode">{storageMode}</output>
+      {ready ? habits.map((habit) => <p key={habit.id}>{habit.name}</p>) : 'Loading'}
+    </div>
+  )
 }
 
 function makeHabit(): Habit {
@@ -99,6 +109,8 @@ describe('AppProvider anonymous data recovery', () => {
     localStorage.setItem('todoom.localAnonymousUserId', 'anon-old')
     mockState.user = { uid: 'anon-new', isAnonymous: true }
     mockState.remoteData = emptyData(DEFAULT_SETTINGS)
+    mockState.remoteError = null
+    mockState.accountLocalData = emptyData(DEFAULT_SETTINGS)
     mockState.localData = {
       ...emptyData(DEFAULT_SETTINGS),
       habits: [makeHabit()],
@@ -125,5 +137,33 @@ describe('AppProvider anonymous data recovery', () => {
     expect(mockState.replaceAll).toHaveBeenCalledWith(expect.objectContaining({
       habits: [expect.objectContaining({ id: 'habit-local', name: 'Persisted ritual' })],
     }))
+  })
+
+  it('loads the signed-in account cache when Firebase is unavailable', async () => {
+    const accountHabit = { ...makeHabit(), id: 'habit-account', name: 'Account cache ritual' }
+    mockState.user = { uid: 'google-user', isAnonymous: false }
+    mockState.remoteError = new Error('offline')
+    mockState.localData = {
+      ...emptyData(DEFAULT_SETTINGS),
+      habits: [{ ...makeHabit(), id: 'habit-guest', name: 'Other device cache' }],
+    }
+    mockState.accountLocalData = {
+      ...emptyData(DEFAULT_SETTINGS),
+      habits: [accountHabit],
+    }
+
+    render(
+      <AppProvider>
+        <HabitList />
+      </AppProvider>,
+    )
+
+    expect(await screen.findByText('Account cache ritual')).toBeInTheDocument()
+    expect(screen.queryByText('Other device cache')).not.toBeInTheDocument()
+    expect(screen.getByTestId('storage-mode')).toHaveTextContent('firebase')
+    await waitFor(() => expect(mockState.saveLocalStore).toHaveBeenCalledWith(
+      expect.objectContaining({ habits: [expect.objectContaining({ id: 'habit-account' })] }),
+      'todoom.local.user.google-user',
+    ))
   })
 })

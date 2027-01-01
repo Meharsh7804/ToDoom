@@ -49,9 +49,9 @@ function defaultStore(): LocalStore {
   }
 }
 
-export function loadLocalStore(): LocalStore {
+export function loadLocalStore(key = LOCAL_KEY): LocalStore {
   try {
-    const raw = localStorage.getItem(LOCAL_KEY)
+    const raw = localStorage.getItem(key)
     if (!raw) return defaultStore()
     const parsed = JSON.parse(raw) as Partial<LocalStore>
     return {
@@ -67,13 +67,13 @@ export function loadLocalStore(): LocalStore {
   }
 }
 
-export function saveLocalStore(store: LocalStore): void {
+export function saveLocalStore(store: LocalStore, key = LOCAL_KEY): void {
   store.meta.updatedAt = new Date().toISOString()
-  localStorage.setItem(LOCAL_KEY, JSON.stringify(store))
+  localStorage.setItem(key, JSON.stringify(store))
 }
 
-export function clearLocalStore(): void {
-  localStorage.removeItem(LOCAL_KEY)
+export function clearLocalStore(key = LOCAL_KEY): void {
+  localStorage.removeItem(key)
 }
 
 // ---------- Firestore helpers ----------

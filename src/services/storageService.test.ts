@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDoc, getDocFromCache, getDocs, getDocsFromCache } from 'firebase/firestore'
-import { getStorage, parseImportFile } from './storageService'
+import { DEFAULT_SETTINGS } from '../types'
+import type { LocalStore } from './storageService'
+import { getStorage, loadLocalStore, parseImportFile, saveLocalStore } from './storageService'
 
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn((_db: unknown, ...path: string[]) => path),
@@ -82,5 +84,26 @@ describe('Firebase offline reads', () => {
       logs: [],
       journal: {},
     }))).toThrow('Backup file has an invalid journal collection')
+  })
+})
+
+describe('keyed local storage', () => {
+  it('keeps local snapshots isolated by storage key', () => {
+    localStorage.clear()
+    const makeStore = (userName: string): LocalStore => ({
+      habits: [],
+      logs: [],
+      tasks: [],
+      focusSessions: [],
+      journal: [],
+      settings: { ...DEFAULT_SETTINGS, userName },
+      meta: { createdAt: '', updatedAt: '' },
+    })
+
+    saveLocalStore(makeStore('Account one'), 'cache-one')
+    saveLocalStore(makeStore('Account two'), 'cache-two')
+
+    expect(loadLocalStore('cache-one').settings.userName).toBe('Account one')
+    expect(loadLocalStore('cache-two').settings.userName).toBe('Account two')
   })
 })

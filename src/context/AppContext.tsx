@@ -13,6 +13,11 @@ import { setDayStartHour, uid, todayKey } from '../utils/date'
 
 const LOCAL_GUEST_MODE_KEY = 'todoom.localGuestMode'
 const LOCAL_ANONYMOUS_USER_ID_KEY = 'todoom.localAnonymousUserId'
+const LOCAL_USER_CACHE_KEY_PREFIX = 'todoom.local.user.'
+
+function localUserCacheKey(userId: string): string {
+  return `${LOCAL_USER_CACHE_KEY_PREFIX}${userId}`
+}
 
 function mergeById<T extends { id: string }>(local: T[], remote: T[]): T[] {
   const merged = new Map(remote.map((item) => [item.id, item]))
@@ -20,6 +25,14 @@ function mergeById<T extends { id: string }>(local: T[], remote: T[]): T[] {
     if (!merged.has(item.id)) merged.set(item.id, item)
   }
   return [...merged.values()]
+}
+
+function hasLocalRecords(store: LocalStore): boolean {
+  return store.habits.length > 0 ||
+    store.logs.length > 0 ||
+    store.tasks.length > 0 ||
+    store.focusSessions.length > 0 ||
+    store.journal.length > 0
 }
 
 function playCompletionFeedback(): void {
@@ -110,6 +123,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeDate, setActiveDate] = useState<string>(todayKey())
   const storageRef = useRef<StorageApi>(getStorage(null))
   const authUserIdRef = useRef<string | null>(null)
+  const loadedUserIdRef = useRef<string | null>(null)
   const firebaseConfigured = isFirebaseConfigured()
 
   // Init auth + load data
@@ -133,10 +147,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           authUserIdRef.current = next?.uid ?? null
           setUser(next)
           storageRef.current = getStorage(next?.uid ?? null)
-          if (next && previousUserId && previousUserId !== next.uid) {
+          if (!next) loadedUserIdRef.current = null
+          if (next && previousUserId !== next.uid) {
             const nextStorage = getStorage(next.uid)
             void nextStorage.loadAll().then((data) => {
               if (!mounted || authUserIdRef.current !== next.uid) return
+              loadedUserIdRef.current = next.uid
               setHabits(data.habits)
               setLogs(data.logs)
               setTasks(data.tasks)
@@ -144,7 +160,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               setJournal(data.journal)
               setSettings(migrateSettings(data.settings))
             }).catch((error: unknown) => {
-              console.error('[auth] failed to load the switched account', error)
+              console.error('[auth] failed to load the switched account; using its local cache', error)
+              if (!mounted || authUserIdRef.current !== next.uid) return
+              let local = loadLocalStore(localUserCacheKey(next.uid))
+              if (next.isAnonymous && !hasLocalRecords(local)) local = loadLocalStore()
+              loadedUserIdRef.current = next.uid
+              setHabits(local.habits)
+              setLogs(local.logs)
+              setTasks(local.tasks)
+              setFocusSessions(local.focusSessions)
+              setJournal(local.journal)
+              setSettings(migrateSettings(local.settings))
             })
           }
         })
@@ -158,7 +184,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (activeUser?.isAnonymous) {
           const previousAnonymousUserId = localStorage.getItem(LOCAL_ANONYMOUS_USER_ID_KEY)
           if (previousAnonymousUserId !== activeUser.uid) {
-            const local = loadLocalStore()
+            const accountLocal = loadLocalStore(localUserCacheKey(activeUser.uid))
+            const deviceLocal = loadLocalStore()
+            const local: LocalStore = {
+              ...accountLocal,
+              habits: mergeById(deviceLocal.habits, accountLocal.habits),
+              logs: mergeById(deviceLocal.logs, accountLocal.logs),
+              tasks: mergeById(deviceLocal.tasks, accountLocal.tasks),
+              focusSessions: mergeById(deviceLocal.focusSessions, accountLocal.focusSessions),
+              journal: mergeById(deviceLocal.journal, accountLocal.journal),
+              settings: { ...deviceLocal.settings, ...accountLocal.settings },
+            }
             const recovered = {
               version: 1 as const,
               exportedAt: new Date().toISOString(),
@@ -169,12 +205,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               journal: mergeById(local.journal, data.journal),
               settings: { ...data.settings, ...local.settings },
             }
-            const hasLocalRecords = local.habits.length > 0 ||
-              local.logs.length > 0 ||
-              local.tasks.length > 0 ||
-              local.focusSessions.length > 0 ||
-              local.journal.length > 0
-            if (hasLocalRecords) {
+            if (hasLocalRecords(local)) {
               await storageRef.current.replaceAll(recovered)
               data = { ...data, ...recovered }
             }
@@ -187,17 +218,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setFocusSessions(data.focusSessions)
         setJournal(data.journal)
         setSettings(migrateSettings(data.settings))
+        loadedUserIdRef.current = activeUser?.uid ?? null
+        if (activeUser?.isAnonymous) {
+          localStorage.setItem(LOCAL_ANONYMOUS_USER_ID_KEY, activeUser.uid)
+        }
       } catch (err) {
-        console.error('[app] failed to load data, falling back to local', err)
-        const local = loadLocalStore()
+        console.error('[app] failed to load remote data, using the local cache', err)
+        let local = activeUser
+          ? loadLocalStore(localUserCacheKey(activeUser.uid))
+          : loadLocalStore()
+        if (activeUser?.isAnonymous && !hasLocalRecords(local)) {
+          local = loadLocalStore()
+        }
         if (!mounted) return
-        storageRef.current = getStorage(null)
+        if (!activeUser) storageRef.current = getStorage(null)
         setHabits(local.habits)
         setLogs(local.logs)
         setTasks(local.tasks)
         setFocusSessions(local.focusSessions)
         setJournal(local.journal)
         setSettings(migrateSettings(local.settings))
+        loadedUserIdRef.current = activeUser?.uid ?? null
       } finally {
         if (mounted) setReady(true)
       }
@@ -262,20 +303,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     apply(settings.theme)
   }, [settings.theme])
 
-  // Keep an on-device recovery copy for local and anonymous sessions.
+  // Keep a device cache per account and a shared copy for local/anonymous sessions.
   useEffect(() => {
-    if (!ready) return
-    const mode = storageRef.current.mode
-    if (mode === 'local' || user?.isAnonymous) {
-      const store: LocalStore = {
-        habits, logs, tasks, focusSessions, journal, settings,
-        meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
-      }
+    if (!ready || (user && loadedUserIdRef.current !== user.uid)) return
+    const store: LocalStore = {
+      habits, logs, tasks, focusSessions, journal, settings,
+      meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+    }
+    if (user) {
+      saveLocalStore(store, localUserCacheKey(user.uid))
+      if (user.isAnonymous) saveLocalStore(store)
+    } else {
       saveLocalStore(store)
-      if (user?.isAnonymous) {
-        if (mode === 'firebase') localStorage.setItem(LOCAL_ANONYMOUS_USER_ID_KEY, user.uid)
-        else localStorage.removeItem(LOCAL_ANONYMOUS_USER_ID_KEY)
-      }
     }
   }, [habits, logs, tasks, focusSessions, journal, settings, ready, user])
 
@@ -324,11 +363,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearAllReflections()
       await clearLocalJournalImages()
       clearLocalStore()
+      if (user) clearLocalStore(localUserCacheKey(user.uid))
     } catch (error) {
       console.error('[data] records were reset, but local cache cleanup was incomplete', error)
       throw new Error('Records were reset, but some local cached data could not be cleared. Please retry.')
     }
-  }, [persist])
+  }, [persist, user])
 
   const completeHabitWithMode = useCallback(async (
     habit: Habit,
@@ -560,6 +600,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setFocusSessions(merged.focusSessions)
       setJournal(merged.journal)
       setSettings(migrateSettings(merged.settings))
+      loadedUserIdRef.current = res.user.uid
     }
     return { ok: true }
   }, [user, habits, logs, tasks, focusSessions, journal, settings])
@@ -580,6 +621,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await signOutGoogleAccount()
       setUser(null)
       authUserIdRef.current = null
+      loadedUserIdRef.current = null
       storageRef.current = getStorage(null)
     } catch (error) {
       localStorage.removeItem(LOCAL_GUEST_MODE_KEY)

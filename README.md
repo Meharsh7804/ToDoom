@@ -8,7 +8,7 @@ Built with **React + TypeScript + Vite + Tailwind CSS + Firebase (Anonymous Auth
 
 - **Zero-friction onboarding**: opens directly to the app (no sign-up wall). Users are signed in anonymously automatically when Firebase is configured.
 - **Account protection (optional, 2-step)**: link Google account from Settings to protect/sync data across devices.
-- **Offline-first**: Firestore persistent local cache + PWA service worker. Works without internet; syncs when back online.
+- **Offline-first**: Firestore persistent local cache, account-scoped localStorage recovery snapshots, and PWA service worker. Works without internet; syncs when back online.
 - **Local fallback mode**: runs fully without Firebase using browser localStorage (so you can try it instantly).
 - **Habit engine**: daily / specific weekdays / X-times-per-week, boolean/count/duration targets, time-of-day blocks, pause (vacation mode), archive, backdating from calendar.
 - **Streaks with grace**: current streak, best streak, 30-day completion rate, and configurable grace days per week (so one missed day doesn't wipe motivation).

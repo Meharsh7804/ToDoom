@@ -1,5 +1,6 @@
-﻿import { motion } from 'framer-motion'
-import { Sprout, Shield, WifiOff, Sparkles } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { motion } from 'framer-motion'
+import { ShieldCheck, Sparkles, WifiOff } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 
 export function Onboarding() {
@@ -14,69 +15,65 @@ export function Onboarding() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] px-5 py-10 flex items-center justify-center">
-      <motion.div
+    <div className="onboarding-shell">
+      <motion.main
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="w-full max-w-lg"
+        transition={{ duration: 0.55, ease: 'easeOut' }}
+        className="onboarding-content"
       >
-        <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-            <Sprout size={26} />
+        <header className="onboarding-brand">
+          <div className="onboarding-mark">
+            <img src="/icons/icon-512.png" alt="" width="68" height="68" />
           </div>
-          <div>
-            <p className="text-[11px] tracking-[0.22em] text-[var(--text-soft)] uppercase">Welcome to</p>
-            <h1 className="font-display text-4xl font-semibold tracking-tight text-[var(--text)]">ToDoom</h1>
-          </div>
+        </header>
+
+        <section className="onboarding-hero">
+          <h1>
+            <span>Better, every day</span>
+          </h1>
+          <p>
+            Track what matters. Nothing else
+          </p>
+        </section>
+
+        <div className="onboarding-features" aria-label="What ToDoom offers">
+          <Feature icon={<Sparkles size={17} />} title="Start small" hint="Five to begin" />
+          <Feature icon={<WifiOff size={17} />} title="Offline-ready" hint="Syncs online" />
+          <Feature icon={<ShieldCheck size={17} />} title="Private by choice" hint="Google optional" />
         </div>
 
-        <p className="font-display text-[28px] leading-[1.2] text-[var(--text)] mb-3">
-          Hold the thread of your days.
-        </p>
-        <p className="text-[15px] leading-relaxed text-[var(--text-muted)] mb-8 max-w-md">
-          A calm habit tracker that helps you show up, gently and consistently. No accounts, no paywalls — just you and the small things that matter.
-        </p>
-
-        <div className="space-y-3 mb-8">
-          <Feature icon={<Sparkles size={18} />} title="One step to begin" desc="You're already signed in anonymously. Start tracking in seconds." />
-          <Feature icon={<WifiOff size={18} />} title="Works offline" desc="Check in anywhere. Your data syncs when you're back online." />
-          <Feature icon={<Shield size={18} />} title="Private by default" desc="Your habits stay on your device. Optionally link Google to back them up." />
-        </div>
-
-        <div className="space-y-3">
+        <div className="onboarding-actions">
           <button
-            onClick={() => handleStart(true)}
-            className="w-full rounded-full bg-[var(--accent)] px-5 py-3.5 text-[13px] font-semibold text-[var(--accent-contrast)] transition-transform duration-150 active:scale-[0.98]"
+            type="button"
+            onClick={() => void handleStart(true)}
+            className="onboarding-primary"
           >
-            Start with gentle defaults
+            Start with 5 starter habits
           </button>
           <button
-            onClick={() => handleStart(false)}
-            className="w-full rounded-full border border-[var(--border)] px-5 py-3.5 text-[13px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-hover)] active:scale-[0.98]"
+            type="button"
+            onClick={() => void handleStart(false)}
+            className="onboarding-secondary"
           >
-            I'll build my own
+            I&apos;ll build my own
           </button>
         </div>
 
-        <p className="mt-6 text-center text-[12px] text-[var(--text-soft)]">
-          You can link a Google account later in Settings to protect your data.
+        <p className="onboarding-footnote">
+          Link Google later in Settings to back up your data.
         </p>
-      </motion.div>
+      </motion.main>
     </div>
   )
 }
 
-function Feature({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
+function Feature({ icon, title, hint }: { icon: ReactNode; title: string; hint: string }) {
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)]/60 p-4">
-      <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
-        {icon}
-      </div>
-      <div>
-        <p className="text-[14px] font-medium text-[var(--text)]">{title}</p>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--text-muted)]">{desc}</p>
-      </div>
+    <div className="onboarding-feature">
+      <span className="onboarding-feature-icon" aria-hidden="true">{icon}</span>
+      <span className="onboarding-feature-title">{title}</span>
+      <span className="onboarding-feature-hint">{hint}</span>
     </div>
   )
 }

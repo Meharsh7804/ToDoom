@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# Android signing material and generated build outputs
+*.keystore
+*.jks
+/app-release-*.apk
+/app-release-*.aab
+/.gradle/
+**/build/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

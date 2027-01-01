@@ -1773,6 +1773,195 @@ html.dark .journal-canvas-stage {
   font-size: 10px;
 }
 
+.onboarding-shell {
+  display: flex;
+  min-height: 100svh;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--bg);
+  padding: max(24px, env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  color: var(--text);
+}
+
+.onboarding-content {
+  width: min(100%, 430px);
+}
+
+.onboarding-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: clamp(26px, 5vh, 40px);
+}
+
+.onboarding-mark {
+  position: relative;
+  display: grid;
+  width: 68px;
+  min-width: 68px;
+  height: 68px;
+  place-items: center;
+  isolation: isolate;
+}
+
+.onboarding-mark::before {
+  position: absolute;
+  z-index: -1;
+  inset: -36px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(220 166 66 / 27%) 0%, rgb(220 166 66 / 11%) 38%, transparent 72%);
+  content: "";
+  filter: blur(7px);
+  pointer-events: none;
+}
+
+.onboarding-mark img {
+  display: block;
+  width: 68px;
+  height: 68px;
+  border: 1px solid rgb(233 194 113 / 28%);
+  border-radius: 19px;
+  object-fit: cover;
+}
+
+.onboarding-hero {
+  text-align: center;
+}
+
+.onboarding-hero h1 {
+  display: grid;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(38px, 10vw, 52px);
+  font-weight: 600;
+  letter-spacing: -0.06em;
+  line-height: 1.02;
+  text-align: center;
+}
+
+.onboarding-hero > p {
+  max-width: 36ch;
+  margin: 14px auto 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.onboarding-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 28px 0 30px;
+}
+
+.onboarding-feature {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+}
+
+.onboarding-feature-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  margin-bottom: 8px;
+  border: 1px solid rgb(206 161 79 / 20%);
+  border-radius: 50%;
+  background: rgb(206 161 79 / 9%);
+  color: #ae8133;
+}
+
+html.dark .onboarding-feature-icon {
+  border-color: rgb(233 194 113 / 22%);
+  background: rgb(233 194 113 / 9%);
+  color: #e5bd70;
+}
+
+.onboarding-feature-title {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.onboarding-feature-hint {
+  margin-top: 3px;
+  color: var(--text-soft);
+  font-size: clamp(9px, 2.5vw, 10px);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.onboarding-actions {
+  display: grid;
+  gap: 4px;
+}
+
+.onboarding-primary {
+  width: 100%;
+  min-height: 54px;
+  border: 1px solid rgb(255 231 171 / 48%);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f3cf7b 0%, #e1ae54 58%, #d29a3d 100%);
+  padding: 13px 18px;
+  color: #241a0b;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 8px 22px rgb(196 143 54 / 15%);
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.onboarding-primary:hover:not(:disabled) {
+  border-color: rgb(255 231 171 / 65%);
+  background: linear-gradient(135deg, #f6d88e 0%, #e8b962 58%, #dca347 100%);
+  filter: brightness(1.02);
+}
+
+.onboarding-primary:active {
+  transform: scale(0.98);
+  box-shadow: 0 4px 12px rgb(196 143 54 / 12%);
+}
+
+.onboarding-primary:focus-visible {
+  outline-color: #d6a748;
+}
+
+.onboarding-secondary {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 10px 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.onboarding-secondary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.onboarding-footnote {
+  margin: 19px 0 0;
+  padding-bottom: 8px;
+  color: var(--text-soft);
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 @media (min-width: 768px) {
   .journal-review-backdrop {
     align-items: center;

@@ -176,7 +176,7 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
             {ritualGroups.map((group) => (
               <div key={group.time} className="today-time-group">
                 <h3>{group.label}<span>{String(group.habits.length).padStart(2, '0')}</span></h3>
-                <div className="today-rituals -mx-5 px-5 sm:-mx-0 sm:px-0">
+                <div className="today-rituals">
                   {group.habits.map((habit) => (
                     <HabitCard
                       key={habit.id}

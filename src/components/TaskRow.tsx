@@ -49,7 +49,7 @@ export function TaskRow({
 
   return (
     <article className="w-full min-w-0 py-3">
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-2 sm:gap-3">
         <span className="queue-priority" style={{ backgroundColor: priorityColor[task.priority] }} aria-hidden="true" />
         <button
           type="button"
@@ -65,8 +65,8 @@ export function TaskRow({
         >
           <CompletionFeedback completed={task.completed} size={14} />
         </button>
-        <div className="min-w-0 flex-1">
-          <p className={cn('task-title text-[13px] text-[var(--text)]', task.completed && 'is-complete')}>
+        <div className="min-w-0">
+          <p className={cn('task-title min-w-0 text-[13px] text-[var(--text)]', task.completed && 'is-complete')}>
             <span className="completion-strike-text">{task.title}</span>
           </p>
           {(task.dueTime || task.subtasks.length > 0 || task.deferredFrom) && (

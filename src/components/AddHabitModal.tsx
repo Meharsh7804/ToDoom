@@ -111,9 +111,9 @@ export function AddHabitModal({
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-contain pt-[env(safe-area-inset-top)] sm:items-center sm:px-4 sm:py-4">
       <div className="absolute inset-0 bg-black/35" onClick={onClose} />
-      <div className="relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[22px] border border-[var(--border)] bg-[var(--bg-elev)] sm:max-w-xl sm:rounded-[18px]">
+      <div className="relative z-10 my-auto flex max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-t-[22px] border border-[var(--border)] bg-[var(--bg-elev)] sm:max-w-xl sm:rounded-[18px]">
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <div>
             <h2 className="font-display text-[25px] text-[var(--text)]">{habit ? 'Edit ritual' : 'A new ritual'}</h2>
@@ -124,7 +124,7 @@ export function AddHabitModal({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-5 py-5 space-y-5">
+        <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-5 space-y-5">
           <div>
             <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-muted)]">Name</label>
             <input
@@ -284,19 +284,19 @@ export function AddHabitModal({
               ))}
             </div>
             {draft.targetType !== 'boolean' && (
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-3">
                 <input
                   type="number"
                   min={1}
                   value={draft.targetValue}
                   onChange={(e) => set('targetValue', Number(e.target.value))}
-                  className="w-28 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[14px] text-[var(--text)]"
+                  className="w-28 max-w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[14px] text-[var(--text)]"
                 />
                 <input
                   value={draft.unit || ''}
                   onChange={(e) => set('unit', e.target.value)}
                   placeholder={draft.targetType === 'duration' ? 'mins' : 'glasses / pages'}
-                  className="w-40 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[14px] text-[var(--text)] placeholder:text-[var(--text-soft)]"
+                  className="w-40 max-w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-[14px] text-[var(--text)] placeholder:text-[var(--text-soft)]"
                 />
               </div>
             )}
@@ -370,11 +370,11 @@ export function AddHabitModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] px-5 py-4">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-5 py-4">
+          <div className="min-w-0 flex-1">
             {onDelete && (
               confirmDelete ? (
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <span className="text-[12px] text-[var(--text-muted)]">Delete habit?</span>
                   <button onClick={() => onDelete()} className="rounded-lg bg-[#f28b82]/15 px-3 py-2 text-[12px] font-medium text-[#f28b82]">Yes, delete</button>
                   <button onClick={() => setConfirmDelete(false)} className="rounded-lg px-3 py-2 text-[12px] text-[var(--text-muted)]">Cancel</button>

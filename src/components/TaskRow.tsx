@@ -48,8 +48,8 @@ export function TaskRow({
   }
 
   return (
-    <article className="py-3">
-      <div className="flex items-center gap-3">
+    <article className="w-full min-w-0 py-3">
+      <div className="flex min-w-0 items-center gap-3">
         <span className="queue-priority" style={{ backgroundColor: priorityColor[task.priority] }} aria-hidden="true" />
         <button
           type="button"
@@ -99,9 +99,9 @@ export function TaskRow({
       </div>
 
       {expanded && (
-        <div className="ml-11 mt-3 space-y-3 border-l border-[var(--border)] pl-3">
+        <div className="ml-11 mt-3 min-w-0 space-y-3 border-l border-[var(--border)] pl-3">
           {task.subtasks.map((subtask) => (
-            <div key={subtask.id} className="flex items-center gap-2">
+            <div key={subtask.id} className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => toggleSubtask(subtask.id)}
@@ -114,13 +114,13 @@ export function TaskRow({
               >
                 <CompletionFeedback completed={subtask.done} size={10} />
               </button>
-              <span className={cn('task-subtask-title flex-1 text-[11px] text-[var(--text-muted)]', subtask.done && 'is-complete')}>
+              <span className={cn('task-subtask-title min-w-0 flex-1 text-[11px] text-[var(--text-muted)]', subtask.done && 'is-complete')}>
                 <span className="completion-strike-text">{subtask.title}</span>
               </span>
             </div>
           ))}
           <form
-            className="flex gap-2"
+            className="flex min-w-0 gap-2"
             onSubmit={(event) => { event.preventDefault(); addSubtask() }}
           >
             <input

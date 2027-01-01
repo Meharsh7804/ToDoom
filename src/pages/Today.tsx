@@ -126,11 +126,8 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
     }
   }
 
-  const saveEditedHabit = async (habit: Habit) => {
-    if (await runAction(() => saveHabit(habit), 'Habit saved.')) {
-      setEditingHabit(null)
-      setAddingHabit(false)
-    }
+  const saveEditedHabit = async (habit: Habit): Promise<boolean> => {
+    return runAction(() => saveHabit(habit), 'Habit saved.')
   }
 
   const saveHighlight = useCallback(() => {
@@ -209,7 +206,7 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
         )}
       </section>
 
-      <section>
+      <section className="min-w-0">
         <div className="mb-2 flex items-end justify-between">
           <div>
             <p className="mb-1 font-mono text-[9px] tracking-[0.18em] text-[var(--text-soft)]">02 / NEXT STEPS</p>
@@ -233,7 +230,7 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
             </button>
           </div>
         ) : (
-          <div className="queue-list">
+          <div className="queue-list min-w-0">
             {todayTasks.map((task) => (
               <TaskRow
                 key={task.id}

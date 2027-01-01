@@ -13,7 +13,12 @@ function AppInner() {
   const { ready, settings } = useApp()
   const { phaseLabel } = useCircadianTheme(settings)
   const [tab, setTab] = useState<TabId>("today")
+  const [returnTab, setReturnTab] = useState<TabId>("today")
   const [quickAddToken, setQuickAddToken] = useState(0)
+  const changeTab = (nextTab: TabId) => {
+    if (nextTab === "settings" && tab !== "settings") setReturnTab(tab)
+    setTab(nextTab)
+  }
 
   if (!ready) {
     return (
@@ -33,10 +38,10 @@ function AppInner() {
   return (
     <AppShell
       active={tab}
-      onChange={setTab}
+      onChange={changeTab}
       phaseLabel={phaseLabel}
       onQuickAdd={() => {
-        setTab("habits")
+        changeTab("habits")
         setQuickAddToken((token) => token + 1)
       }}
     >
@@ -49,7 +54,7 @@ function AppInner() {
       )}
       {tab === "analytics" && <AnalyticsPage />}
       {tab === "journal" && <JournalPage />}
-      {tab === "settings" && <SettingsPage />}
+      {tab === "settings" && <SettingsPage onBack={() => changeTab(returnTab)} />}
     </AppShell>
   )
 }

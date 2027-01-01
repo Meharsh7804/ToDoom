@@ -96,23 +96,18 @@ body,
 
 html {
   background: var(--bg);
-  scrollbar-color: var(--text-soft) transparent;
   transition: background-color 280ms ease, color 280ms ease;
 }
 
-@media (max-width: 1023px) {
-  html,
-  body {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
 
-  html::-webkit-scrollbar,
-  body::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-  }
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 body {
@@ -2615,7 +2610,6 @@ html.dark .onboarding-feature-icon {
   .journal-history-pane {
     max-height: calc(100vh - 64px);
     overflow-y: auto;
-    scrollbar-width: thin;
   }
 
   .journal-main-pane {

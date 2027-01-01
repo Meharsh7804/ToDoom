@@ -12,6 +12,7 @@ import { clearLocalJournalImages } from '../services/journalCanvasService'
 import { setDayStartHour, uid, todayKey } from '../utils/date'
 
 const LOCAL_GUEST_MODE_KEY = 'todoom.localGuestMode'
+const LOCAL_ANONYMOUS_USER_ID_KEY = 'todoom.localAnonymousUserId'
 
 function mergeById<T extends { id: string }>(local: T[], remote: T[]): T[] {
   const merged = new Map(remote.map((item) => [item.id, item]))
@@ -117,9 +118,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let unsubscribeAuth: (() => void) | undefined
     async function init() {
       const localGuestMode = localStorage.getItem(LOCAL_GUEST_MODE_KEY) === 'true'
+      let activeUser: User | null = null
       if (firebaseConfigured && !localGuestMode) {
         const u = await ensureAnonymousAuth()
         if (!mounted) return
+        activeUser = u
         setUser(u)
         authUserIdRef.current = u?.uid ?? null
         storageRef.current = getStorage(u?.uid ?? null)
@@ -151,7 +154,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        const data = await storageRef.current.loadAll()
+        let data = await storageRef.current.loadAll()
+        if (activeUser?.isAnonymous) {
+          const previousAnonymousUserId = localStorage.getItem(LOCAL_ANONYMOUS_USER_ID_KEY)
+          if (previousAnonymousUserId !== activeUser.uid) {
+            const local = loadLocalStore()
+            const recovered = {
+              version: 1 as const,
+              exportedAt: new Date().toISOString(),
+              habits: mergeById(local.habits, data.habits),
+              logs: mergeById(local.logs, data.logs),
+              tasks: mergeById(local.tasks, data.tasks),
+              focusSessions: mergeById(local.focusSessions, data.focusSessions),
+              journal: mergeById(local.journal, data.journal),
+              settings: { ...data.settings, ...local.settings },
+            }
+            const hasLocalRecords = local.habits.length > 0 ||
+              local.logs.length > 0 ||
+              local.tasks.length > 0 ||
+              local.focusSessions.length > 0 ||
+              local.journal.length > 0
+            if (hasLocalRecords) {
+              await storageRef.current.replaceAll(recovered)
+              data = { ...data, ...recovered }
+            }
+          }
+        }
         if (!mounted) return
         setHabits(data.habits)
         setLogs(data.logs)
@@ -234,17 +262,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     apply(settings.theme)
   }, [settings.theme])
 
-  // Keep local cache in sync for local mode / quick reload
+  // Keep an on-device recovery copy for local and anonymous sessions.
   useEffect(() => {
     if (!ready) return
-    if (storageRef.current.mode === 'local') {
+    const mode = storageRef.current.mode
+    if (mode === 'local' || user?.isAnonymous) {
       const store: LocalStore = {
         habits, logs, tasks, focusSessions, journal, settings,
         meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
       }
       saveLocalStore(store)
+      if (user?.isAnonymous) {
+        if (mode === 'firebase') localStorage.setItem(LOCAL_ANONYMOUS_USER_ID_KEY, user.uid)
+        else localStorage.removeItem(LOCAL_ANONYMOUS_USER_ID_KEY)
+      }
     }
-  }, [habits, logs, tasks, focusSessions, journal, settings, ready])
+  }, [habits, logs, tasks, focusSessions, journal, settings, ready, user])
 
   const persist = useCallback(async (fn: (api: StorageApi) => Promise<void>) => {
     await fn(storageRef.current)

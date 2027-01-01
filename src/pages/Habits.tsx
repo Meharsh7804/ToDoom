@@ -85,12 +85,10 @@ function HabitsPage({
     }
   }
 
-  const saveEditedHabit = async (habit: Habit) => {
-    if (await run(() => saveHabit(habit), 'Habit saved.')) {
-      setSelectedHabitId(habit.id)
-      setEditingHabit(null)
-      setAddingHabit(false)
-    }
+  const saveEditedHabit = async (habit: Habit): Promise<boolean> => {
+    const saved = await run(() => saveHabit(habit), 'Habit saved.')
+    if (saved) setSelectedHabitId(habit.id)
+    return saved
   }
 
   return (

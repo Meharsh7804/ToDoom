@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   AlertTriangle,
+  ArrowLeft,
   Bell,
   Check,
   Clock3,
@@ -46,7 +47,7 @@ const ACCENTS = [
 
 type Feedback = { kind: 'success' | 'error' | 'info'; text: string }
 
-function SettingsPage() {
+function SettingsPage({ onBack }: { onBack: () => void }) {
   const {
     user,
     settings,
@@ -199,6 +200,15 @@ function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-28 md:pb-10">
       <header className="mb-6">
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)]"
+          aria-label="Back to previous page"
+        >
+          <ArrowLeft size={16} />
+          Back
+        </button>
         <p className="mb-1 font-mono text-[9px] tracking-[0.18em] text-[var(--text-soft)]">PREFERENCES</p>
         <h1 className="font-display text-[34px] leading-none text-[var(--text)]">Settings</h1>
         <p className="mt-2 text-[12px] text-[var(--text-muted)]">Shape a quieter space that works the way you do.</p>

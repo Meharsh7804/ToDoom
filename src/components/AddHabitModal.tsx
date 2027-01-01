@@ -5,8 +5,9 @@ import { uid } from '../utils'
 import { cn } from '../utils'
 import { useApp } from '../context/AppContext'
 import { sanitizeAfterHabitId } from '../services/migrations'
+import { getHabitIcon } from './HabitCard'
 
-const ICONS = ['Droplets','Dumbbell','Brain','BookOpen','Moon','Sun','Heart','Leaf','Flame','Footprints','Coffee','Apple','Bike','Meditation','Pencil','Code','Music','Smile','Star','Target','Clock','BedDouble','Salad','Sparkles']
+const ICONS = ['Droplets','Dumbbell','Brain','BookOpen','Moon','Sun','Heart','Leaf','Flame','Footprints','Coffee','Apple','Bike','Flower2','Pencil','Code','Music','Smile','Star','Target','Clock','BedDouble','Salad','Sparkles']
 const COLORS = ['#70806b','#647b88','#9a775d','#8a7b98','#ad8959','#946b75','#628078','#6d8290','#956d64','#8a7d65']
 const CATEGORIES: { id: HabitCategory; label: string }[] = [
   { id: 'health', label: 'Health' },
@@ -50,7 +51,7 @@ export function AddHabitModal({
 }: {
   habit: Habit | null
   onClose: () => void
-  onSave: (habit: Habit) => void | Promise<void>
+  onSave: (habit: Habit) => void | boolean | Promise<void | boolean>
   onDelete?: () => void | Promise<void>
 }) {
   const { habits } = useApp()
@@ -63,6 +64,7 @@ export function AddHabitModal({
     habit?.frequency.type === 'times_per_week' ? habit.frequency.count : 3
   )
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const set = <K extends keyof Habit>(key: K, value: Habit[K]) => setDraft((d) => ({ ...d, [key]: value }))
 
@@ -72,20 +74,26 @@ export function AddHabitModal({
     return { type: 'daily' }
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const name = draft.name.trim()
-    if (!name) return
+    if (!name || saving) return
     const frequency = buildFrequency()
     const targetValue = draft.targetType === 'boolean' ? 1 : Math.max(1, Number(draft.targetValue) || 1)
-    onSave({
-      ...draft,
-      name,
-      description: draft.description?.trim() || '',
-      afterHabitId: sanitizeAfterHabitId(draft.id, draft.afterHabitId, habits),
-      frequency,
-      targetValue,
-      unit: draft.targetType === 'boolean' ? '' : (draft.unit?.trim() || (draft.targetType === 'duration' ? 'mins' : 'times')),
-    })
+    setSaving(true)
+    try {
+      const saved = await onSave({
+        ...draft,
+        name,
+        description: draft.description?.trim() || '',
+        afterHabitId: sanitizeAfterHabitId(draft.id, draft.afterHabitId, habits),
+        frequency,
+        targetValue,
+        unit: draft.targetType === 'boolean' ? '' : (draft.unit?.trim() || (draft.targetType === 'duration' ? 'mins' : 'times')),
+      })
+      if (saved !== false) onClose()
+    } finally {
+      setSaving(false)
+    }
   }
 
   const stackChoices = habits.filter((candidate) =>
@@ -289,17 +297,22 @@ export function AddHabitModal({
             <div>
               <label className="mb-2 block text-[12px] font-medium text-[var(--text-muted)]">Icon</label>
               <div className="flex flex-wrap gap-2">
-                {ICONS.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => set('icon', name)}
-                    className={cn('rounded-xl border px-2.5 py-2 text-[11px] font-medium', draft.icon === name ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]')}
-                    title={name}
-                  >
-                    {name.slice(0, 2)}
-                  </button>
-                ))}
+                {ICONS.map((name) => {
+                  const Icon = getHabitIcon(name)
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => set('icon', name)}
+                      className={cn('flex h-10 w-10 items-center justify-center rounded-xl border transition-colors', draft.icon === name ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)]')}
+                      title={name}
+                      aria-label={name}
+                      aria-pressed={draft.icon === name}
+                    >
+                      <Icon size={18} />
+                    </button>
+                  )
+                })}
               </div>
               <p className="mt-2 text-[11px] text-[var(--text-soft)]">Selected: {draft.icon}</p>
             </div>
@@ -368,10 +381,10 @@ export function AddHabitModal({
             <button onClick={onClose} className="rounded-xl px-4 py-2.5 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text)]">Cancel</button>
             <button
               onClick={handleSave}
-              disabled={!draft.name.trim()}
+              disabled={!draft.name.trim() || saving}
               className="rounded-full bg-[var(--accent)] px-5 py-2.5 text-[12px] font-semibold text-[var(--accent-contrast)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {habit ? 'Save changes' : 'Create habit'}
+              {saving ? 'Saving...' : habit ? 'Save changes' : 'Create habit'}
             </button>
           </div>
         </div>

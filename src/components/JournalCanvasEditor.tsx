@@ -36,6 +36,8 @@ import type {
   JournalPaperStyle,
   JournalScope,
   JournalTextElement,
+  Mood,
+  Energy,
 } from '../types'
 import { uid } from '../utils'
 
@@ -43,6 +45,18 @@ const CANVAS_WIDTH = 1000
 const CANVAS_HEIGHT = 1200
 const GRID_SIZE = 20
 const MAX_HISTORY = 30
+const MOODS: Array<{ value: Mood; label: string }> = [
+  { value: 'great', label: 'Great' },
+  { value: 'good', label: 'Good' },
+  { value: 'okay', label: 'Okay' },
+  { value: 'low', label: 'Low' },
+  { value: 'rough', label: 'Rough' },
+]
+const ENERGIES: Array<{ value: Energy; label: string }> = [
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
+]
 
 const fontFamilies: Record<JournalFontFamily, string> = {
   sans: 'var(--font-sans)',
@@ -65,6 +79,8 @@ interface JournalCanvasEditorProps {
   scope: JournalScope
   periodKey: string
   initialDocument: JournalCanvasDocument
+  initialMood?: Mood
+  initialEnergy?: Energy
   userId: string | null
   highlights: Array<{ date: string; text: string }>
   onSave: (
@@ -131,9 +147,13 @@ function changeElement(
 }
 
 export const JournalCanvasEditor = forwardRef<JournalCanvasEditorHandle, JournalCanvasEditorProps>(
-  function JournalCanvasEditor({ scope, periodKey, initialDocument, userId, highlights, onSave }, ref) {
+  function JournalCanvasEditor({ scope, periodKey, initialDocument, initialMood, initialEnergy, userId, highlights, onSave }, ref) {
     const [canvas, setCanvas] = useState(initialDocument)
     const canvasRef = useRef(canvas)
+    const [mood, setMood] = useState(initialMood)
+    const moodRef = useRef(initialMood)
+    const [energy, setEnergy] = useState(initialEnergy)
+    const energyRef = useRef(initialEnergy)
     const [revision, setRevision] = useState(0)
     const revisionRef = useRef(0)
     const savedRevisionRef = useRef(0)
@@ -143,6 +163,7 @@ export const JournalCanvasEditor = forwardRef<JournalCanvasEditorHandle, Journal
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [snap, setSnap] = useState(true)
     const [uploading, setUploading] = useState(false)
+    const [fileOver, setFileOver] = useState(false)
     const [notice, setNotice] = useState('')
     const [, setHistoryVersion] = useState(0)
     const [imageUrls, setImageUrls] = useState<Record<string, string>>({})
@@ -179,16 +200,33 @@ export const JournalCanvasEditor = forwardRef<JournalCanvasEditorHandle, Journal
       setRevision(revisionRef.current)
     }, [recordHistory])
 
+    const updateMood = (value: Mood) => {
+      moodRef.current = value
+      setMood(value)
+      revisionRef.current += 1
+      setRevision(revisionRef.current)
+    }
+
+    const updateEnergy = (value: Energy) => {
+      energyRef.current = value
+      setEnergy(value)
+      revisionRef.current += 1
+      setRevision(revisionRef.current)
+    }
+
     const saveNow = useCallback(async (): Promise<boolean> => {
       const revisionToSave = revisionRef.current
       if (revisionToSave === savedRevisionRef.current) return true
       const snapshot = cloneDocument(canvasRef.current)
+      const metadata: Pick<JournalEntry, 'mood' | 'energy'> = {}
+      if (moodRef.current) metadata.mood = moodRef.current
+      if (energyRef.current) metadata.energy = energyRef.current
       setSaveStatus('saving')
 
       let result = true
       const nextSave = saveChainRef.current.then(async () => {
         try {
-          await onSave(scope, periodKey, snapshot)
+          await onSave(scope, periodKey, snapshot, metadata)
           savedRevisionRef.current = Math.max(savedRevisionRef.current, revisionToSave)
           if (savedRevisionRef.current === revisionRef.current) setSaveStatus('saved')
         } catch (error) {
@@ -277,9 +315,7 @@ export const JournalCanvasEditor = forwardRef<JournalCanvasEditorHandle, Journal
       setSelectedId(newElement.id)
     }
 
-    const handlePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.currentTarget.files?.[0]
-      event.currentTarget.value = ''
+    const addPhoto = async (file: File) => {
       if (!file) return
       setUploading(true)
       setNotice('')
@@ -309,6 +345,12 @@ export const JournalCanvasEditor = forwardRef<JournalCanvasEditorHandle, Journal
       } finally {
         setUploading(false)
       }
+    }
+
+    const handlePhoto = (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.currentTarget.files?.[0]
+      event.currentTarget.value = ''
+      if (file) void addPhoto(file)
     }
 
     const duplicateSelected = () => {
@@ -582,7 +624,27 @@ export const JournalCanvasEditor = forwardRef<JournalCanvasEditorHandle, Journal
           </div>
         )}
 
-        <div className="journal-canvas-frame">
+        <div
+          className="journal-canvas-frame"
+          data-file-over={fileOver}
+          onDragEnter={(event) => {
+            event.preventDefault()
+            setFileOver(true)
+          }}
+          onDragOver={(event) => event.preventDefault()}
+          onDragLeave={(event) => {
+            const target = event.relatedTarget
+            if (!(target instanceof Node) || !event.currentTarget.contains(target)) setFileOver(false)
+          }}
+          onDrop={(event) => {
+            event.preventDefault()
+            setFileOver(false)
+            if (uploading) return
+            const file = Array.from(event.dataTransfer.files).find((item) => item.type.startsWith('image/'))
+            if (file) void addPhoto(file)
+            else setNotice('Drop an image file to add a photo to this page.')
+          }}
+        >
           <div
             ref={stageRef}
             className="journal-canvas-stage"
@@ -669,6 +731,41 @@ export const JournalCanvasEditor = forwardRef<JournalCanvasEditorHandle, Journal
               ))}
           </div>
         </div>
+
+        <section className="journal-canvas-checkin" aria-label="Journal mood and energy">
+          <div>
+            <h2>How are you feeling?</h2>
+            <div className="journal-canvas-chips">
+              {MOODS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={mood === option.value}
+                  className={mood === option.value ? 'is-selected' : ''}
+                  onClick={() => updateMood(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h2>Energy</h2>
+            <div className="journal-canvas-chips">
+              {ENERGIES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={energy === option.value}
+                  className={energy === option.value ? 'is-selected' : ''}
+                  onClick={() => updateEnergy(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {notice && <p role="status" className="journal-canvas-notice">{notice}</p>}
 

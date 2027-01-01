@@ -71,10 +71,15 @@ describe('Atomic Habits schema migrations', () => {
       journal: [],
       settings: {} as never,
     })
-    expect(snap.schemaVersion).toBe(3)
-    expect(snap.version).toBe(3)
+    expect(snap.schemaVersion).toBe(4)
+    expect(snap.version).toBe(4)
     expect(snap.habits).toHaveLength(1)
     expect(snap.logs[0].completionMode).toBe('full')
+    expect(snap.settings).toEqual(expect.objectContaining({
+      circadianMode: 'auto',
+      dayStartHour: 0,
+      audioFeedback: false,
+    }))
   })
 
   it('prevents cycles in afterHabitId stacking', () => {

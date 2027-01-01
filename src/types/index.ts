@@ -169,17 +169,23 @@ export interface JournalEntry {
 }
 
 export type ThemeMode = 'dark' | 'light' | 'system'
+export type CircadianPhase = 'dawn' | 'daylight' | 'golden' | 'night'
 
 export interface UserSettings {
   theme: ThemeMode
   accentColor: string
+  circadianMode: 'auto' | 'locked'
+  circadianPhase: CircadianPhase
   notificationsEnabled: boolean
   reminderTime: string // HH:mm default daily reminder
   quietHoursStart: string // HH:mm
   quietHoursEnd: string // HH:mm
+  dayStartHour: number
   weekStartsOn: 0 | 1 // 0=Sun, 1=Mon
   showCompletedHabits: boolean
+  compactHabitRows: boolean
   reduceMotion: boolean
+  audioFeedback: boolean
   userName: string
   onboardingComplete: boolean
   installBannerDismissed: boolean
@@ -208,18 +214,23 @@ export interface AppDataSnapshot {
   monthlyQuotes?: MonthlyQuote[]
 }
 
-export const CURRENT_SCHEMA_VERSION = 3
+export const CURRENT_SCHEMA_VERSION = 4
 
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: 'dark',
-  accentColor: '#7dd9a8',
+  accentColor: '#D4A359',
+  circadianMode: 'auto',
+  circadianPhase: 'golden',
   notificationsEnabled: false,
   reminderTime: '08:00',
   quietHoursStart: '22:00',
   quietHoursEnd: '07:00',
+  dayStartHour: 0,
   weekStartsOn: 1,
   showCompletedHabits: true,
+  compactHabitRows: false,
   reduceMotion: false,
+  audioFeedback: false,
   userName: '',
   onboardingComplete: false,
   installBannerDismissed: false,

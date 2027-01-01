@@ -39,7 +39,7 @@ export function Onboarding() {
 
         <div className="onboarding-features" aria-label="What ToDoom offers">
           <Feature icon={<Sparkles size={17} />} title="Start small" hint="Five to begin" />
-          <Feature icon={<WifiOff size={17} />} title="Offline-ready" hint="Syncs online" />
+          <Feature icon={<WifiOff size={17} />} title="Opens offline" hint="First launch online" />
           <Feature icon={<ShieldCheck size={17} />} title="Private by choice" hint="Google optional" />
         </div>
 

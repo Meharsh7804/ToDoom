@@ -85,6 +85,18 @@ async function loadLocalImage(id: string): Promise<Blob> {
   })
 }
 
+export async function clearLocalJournalImages(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return
+  const database = await openMediaDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(MEDIA_STORE, 'readwrite')
+    transaction.objectStore(MEDIA_STORE).clear()
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error('Could not clear local journal images.'))
+    transaction.onabort = () => reject(transaction.error ?? new Error('Clearing local journal images was interrupted.'))
+  })
+}
+
 type ImageSource = ImageBitmap | HTMLImageElement
 
 async function readImageSource(file: File): Promise<ImageSource> {

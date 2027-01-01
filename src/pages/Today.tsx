@@ -6,6 +6,7 @@ import { HabitCard } from '../components/HabitCard'
 import { TaskRow } from '../components/TaskRow'
 import { useReflections } from '../hooks/useReflections'
 import { saveHighlight as persistHighlight } from '../services/reflectionService'
+import type { TimeOfDay } from '../types'
 import {
   computeStreak,
   getTodayProgress,
@@ -75,6 +76,13 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   )
   const displayName = settings.userName.trim()
   const greeting = getGreeting()
+  const allRitualGroups: Array<{ time: TimeOfDay; label: string; habits: Habit[] }> = [
+    { time: 'morning', label: 'Morning', habits: ritualHabits.filter((habit) => habit.timeOfDay === 'morning') },
+    { time: 'afternoon', label: 'Afternoon', habits: ritualHabits.filter((habit) => habit.timeOfDay === 'afternoon') },
+    { time: 'evening', label: 'Evening', habits: ritualHabits.filter((habit) => habit.timeOfDay === 'evening') },
+    { time: 'anytime', label: 'Anytime', habits: ritualHabits.filter((habit) => habit.timeOfDay === 'anytime') },
+  ]
+  const ritualGroups = allRitualGroups.filter((group) => group.habits.length > 0)
 
   useEffect(() => {
     setHighlightDraft(savedHighlight)
@@ -136,53 +144,17 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   }, [highlightDirty, saveHighlight])
 
   return (
-    <div className="space-y-7 pb-28">
-      <section className="today-overview">
-        <div className="grid grid-cols-[minmax(0,1fr)_76px] items-center gap-5">
-          <div className="min-w-0">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--text-soft)]">
-              {greeting}{displayName ? `, ${displayName}` : ''}
-            </p>
-            <h1 className="font-display text-[34px] leading-[0.92] text-[var(--text)] sm:text-[40px]">
-              Keep the<br />thread.
-            </h1>
-            <p className="mt-3 font-mono text-[10px] tracking-[0.02em] text-[var(--text-muted)]">
-              {formatLongDate(today)}
-            </p>
-          </div>
-          <div className="relative grid h-[76px] w-[76px] place-items-center">
-            <svg viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
-              <circle cx="22" cy="22" r="19" fill="none" stroke="var(--border)" strokeWidth="3" />
-              <circle
-                cx="22"
-                cy="22"
-                r="19"
-                fill="none"
-                stroke="var(--accent)"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeDasharray={`${(progress.percent / 100) * 119.38} 119.38`}
-                className="transition-[stroke-dasharray] duration-500"
-              />
-            </svg>
-            <span className="font-mono text-[13px] font-medium tabular-nums text-[var(--text)]">{progress.percent}%</span>
-          </div>
-        </div>
-        <div className="today-stats grid grid-cols-2 gap-5">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--text-soft)]">Current streak</p>
-            <p className="mt-1 inline-flex items-baseline gap-1.5 whitespace-nowrap font-mono text-[19px] font-medium tabular-nums text-[var(--text)]">
-              <span>{bestActiveStreak}</span><span className="text-[11px] font-normal text-[var(--text-muted)]">days</span>
-            </p>
-          </div>
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--text-soft)]">Votes today</p>
-            <p className="mt-1 font-mono text-[19px] font-medium tabular-nums text-[var(--text)]">
-              {votesToday}<span className="mx-1.5 text-[var(--text-soft)]">/</span>{progress.total}
-            </p>
-          </div>
-        </div>
-      </section>
+    <div className="today-dashboard pb-28">
+      <div className="today-main-column">
+        <header className="today-greeting">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--text-soft)]">
+            {greeting}{displayName ? `, ${displayName}` : ''}
+          </p>
+          <h1 className="font-display text-[34px] leading-[0.92] text-[var(--text)] sm:text-[40px]">
+            Keep the<br />thread.
+          </h1>
+          <p className="mt-3 font-mono text-[10px] tracking-[0.02em] text-[var(--text-muted)]">{formatLongDate(today)}</p>
+        </header>
 
       <section>
         <div className="mb-3 flex items-end justify-between">
@@ -195,31 +167,38 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
           </button>
         </div>
         {ritualHabits.length > 0 ? (
-          <div className="today-rituals -mx-5 px-5 sm:-mx-0 sm:px-0">
-            {ritualHabits.map((habit) => (
-              <HabitCard
-                key={habit.id}
-                compact
-                habit={habit}
-                habits={habits}
-                logs={logs}
-                date={today}
-                onToggle={() => void runAction(() => toggleHabitCompletion(habit, today), 'Check-in updated.')}
-                onCompleteMode={(mode, microWin) => void runAction(
-                  () => completeHabitWithMode(habit, today, mode, microWin),
-                  mode === 'two_minute' ? '2-minute vote recorded.' : 'Habit complete.',
-                )}
-                onFreeze={() => void runAction(() => freezeHabitDay(habit, today), 'Day frozen gently.')}
-                onUndo={() => void runAction(() => undoHabitCheckIn(habit, today), 'Check-in undone.')}
-                onIncrement={(delta) => {
-                  const current = logs.find((log) => log.habitId === habit.id && log.date === today)?.value ?? 0
-                  void runAction(
-                    () => setHabitValue(habit, today, Math.max(0, current + delta)),
-                    delta > 0 ? 'Progress updated.' : 'Progress adjusted.',
-                  )
-                }}
-                onEdit={() => setEditingHabit(habit)}
-              />
+          <div className="space-y-5">
+            {ritualGroups.map((group) => (
+              <div key={group.time} className="today-time-group">
+                <h3>{group.label}<span>{String(group.habits.length).padStart(2, '0')}</span></h3>
+                <div className="today-rituals -mx-5 px-5 sm:-mx-0 sm:px-0">
+                  {group.habits.map((habit) => (
+                    <HabitCard
+                      key={habit.id}
+                      compact
+                      habit={habit}
+                      habits={habits}
+                      logs={logs}
+                      date={today}
+                      onToggle={() => void runAction(() => toggleHabitCompletion(habit, today), 'Check-in updated.')}
+                      onCompleteMode={(mode, microWin) => void runAction(
+                        () => completeHabitWithMode(habit, today, mode, microWin),
+                        mode === 'two_minute' ? '2-minute vote recorded.' : 'Habit complete.',
+                      )}
+                      onFreeze={() => void runAction(() => freezeHabitDay(habit, today), 'Day frozen gently.')}
+                      onUndo={() => void runAction(() => undoHabitCheckIn(habit, today), 'Check-in undone.')}
+                      onIncrement={(delta) => {
+                        const current = logs.find((log) => log.habitId === habit.id && log.date === today)?.value ?? 0
+                        void runAction(
+                          () => setHabitValue(habit, today, Math.max(0, current + delta)),
+                          delta > 0 ? 'Progress updated.' : 'Progress adjusted.',
+                        )
+                      }}
+                      onEdit={() => setEditingHabit(habit)}
+                    />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         ) : (
@@ -286,6 +265,48 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
         )}
       </section>
 
+      </div>
+      <aside className="today-side-column">
+        <section className="today-overview">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-[9px] uppercase tracking-[0.17em] text-[var(--text-soft)]">At a glance</p>
+              <h2 className="mt-1 font-display text-[22px] text-[var(--text)]">Today&apos;s measure</h2>
+            </div>
+            <div className="relative grid h-[68px] w-[68px] shrink-0 place-items-center">
+              <svg viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+                <circle cx="22" cy="22" r="19" fill="none" stroke="var(--border)" strokeWidth="3" />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="19"
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray={`${(progress.percent / 100) * 119.38} 119.38`}
+                  className="transition-[stroke-dasharray] duration-500"
+                />
+              </svg>
+              <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--text)]">{progress.percent}%</span>
+            </div>
+          </div>
+          <div className="today-stats grid grid-cols-2 gap-5">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--text-soft)]">Current streak</p>
+              <p className="mt-1 inline-flex items-baseline gap-1.5 whitespace-nowrap font-mono text-[19px] font-medium tabular-nums text-[var(--text)]">
+                <span>{bestActiveStreak}</span><span className="text-[11px] font-normal text-[var(--text-muted)]">days</span>
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[var(--text-soft)]">Votes today</p>
+              <p className="mt-1 font-mono text-[19px] font-medium tabular-nums text-[var(--text)]">
+                {votesToday}<span className="mx-1.5 text-[var(--text-soft)]">/</span>{progress.total}
+              </p>
+            </div>
+          </div>
+        </section>
+
       <section className="highlight-slip">
         <p className="mb-1 font-mono text-[9px] tracking-[0.16em] text-[var(--text-soft)]">03 / REFLECTION</p>
         <div className="mb-2 flex items-center justify-between gap-2">
@@ -336,6 +357,7 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
           )}
         </div>
       </section>
+      </aside>
 
       {toast && (
         <div role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-4 py-2.5 font-mono text-[10px] text-[var(--text)] lg:bottom-6">

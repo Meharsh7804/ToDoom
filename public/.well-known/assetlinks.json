@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.to_doom_five.twa",
+      "sha256_cert_fingerprints": [
+        "11:BF:49:E2:A0:37:EB:E9:D8:76:7D:59:21:B0:F1:82:FE:D9:2B:A3:55:19:6A:26:B5:31:82:58:1C:6D:82:FC"
+      ]
+    }
+  }
+]

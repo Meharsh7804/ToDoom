@@ -1,8 +1,14 @@
 ﻿import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
+let configuredDayStartHour = 0
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
+}
+
+export function setDayStartHour(hour: number): void {
+  configuredDayStartHour = Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : 0
 }
 
 export function uid(prefix = ''): string {
@@ -13,10 +19,12 @@ export function uid(prefix = ''): string {
   return prefix ? `${prefix}_${id}` : id
 }
 
-export function todayKey(d: Date = new Date()): string {
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
+export function todayKey(d?: Date): string {
+  const date = d ? new Date(d.getTime()) : new Date()
+  if (!d && date.getHours() < configuredDayStartHour) date.setDate(date.getDate() - 1)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
 

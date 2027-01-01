@@ -6,6 +6,8 @@
   deleteDoc,
   writeBatch,
   getDoc,
+  getDocFromCache,
+  getDocsFromCache,
   serverTimestamp,
 } from 'firebase/firestore'
 import { getFirebase, isFirebaseConfigured } from '../lib/firebase'
@@ -20,7 +22,7 @@ import type {
 } from '../types'
 import { DEFAULT_SETTINGS, CURRENT_SCHEMA_VERSION } from '../types'
 import { todayKey, uid } from '../utils/date'
-import { migrateHabit, migrateHabitLog, migrateSnapshot } from './migrations'
+import { migrateHabit, migrateHabitLog, migrateSettings, migrateSnapshot } from './migrations'
 import { getAllHighlights, getAllMonthlyQuotes } from './reflectionService'
 
 const LOCAL_KEY = 'sutradhar.local.v1'
@@ -58,7 +60,7 @@ export function loadLocalStore(): LocalStore {
       // Non-destructive v1 -> v2 migration of Atomic Habits fields
       habits: Array.isArray(parsed.habits) ? parsed.habits.map(migrateHabit) : [],
       logs: Array.isArray(parsed.logs) ? parsed.logs.map(migrateHabitLog) : [],
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+      settings: migrateSettings(parsed.settings),
     }
   } catch {
     return defaultStore()
@@ -89,8 +91,63 @@ function userDoc(uid: string, name: string, id: string) {
 }
 
 async function getAll<T>(uid: string, name: string): Promise<T[]> {
-  const snap = await getDocs(userCol(uid, name))
+  const ref = userCol(uid, name)
+  const snap = isBrowserOffline()
+    ? await getDocsFromCache(ref)
+    : await getDocs(ref).catch(async (error: unknown) => {
+      if (!isNetworkUnavailable(error)) throw error
+      return getDocsFromCache(ref)
+    })
   return snap.docs.map((d) => d.data() as T)
+}
+
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && !navigator.onLine
+}
+
+function firebaseErrorCode(error: unknown): string | null {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return null
+  return String(error.code).split('/').pop() ?? null
+}
+
+function isNetworkUnavailable(error: unknown): boolean {
+  const code = firebaseErrorCode(error)
+  return code === 'unavailable' || code === 'deadline-exceeded'
+}
+
+function isCacheMiss(error: unknown): boolean {
+  const code = firebaseErrorCode(error)
+  return code === 'unavailable' || code === 'failed-precondition'
+}
+
+async function getSettingsDoc(userId: string): Promise<UserSettings | null> {
+  const { db } = getFirebase()
+  if (!db) return null
+  const ref = doc(db, 'users', userId, 'meta', 'settings')
+
+  if (isBrowserOffline()) {
+    try {
+      const snap = await getDocFromCache(ref)
+      return snap.exists() ? snap.data() as UserSettings : null
+    } catch (error: unknown) {
+      if (isCacheMiss(error)) return null
+      throw error
+    }
+  }
+
+  try {
+    const snap = await getDoc(ref)
+    return snap.exists() ? snap.data() as UserSettings : null
+  } catch (error: unknown) {
+    if (!isNetworkUnavailable(error)) throw error
+    try {
+      const snap = await getDocFromCache(ref)
+      return snap.exists() ? snap.data() as UserSettings : null
+    } catch (cacheError: unknown) {
+      if (isCacheMiss(cacheError)) return null
+      throw cacheError
+    }
+  }
 }
 
 async function setOne<T extends { id: string }>(uid: string, name: string, item: T): Promise<void> {
@@ -199,7 +256,7 @@ function makeLocalApi(): StorageApi {
       s.tasks = data.tasks || []
       s.focusSessions = data.focusSessions || []
       s.journal = data.journal || []
-      s.settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) }
+      s.settings = migrateSettings(data.settings)
       saveLocalStore(s)
     },
   }
@@ -215,12 +272,7 @@ function makeFirebaseApi(userId: string): StorageApi {
         getAll<Task>(userId, 'tasks'),
         getAll<FocusSession>(userId, 'focusSessions'),
         getAll<JournalEntry>(userId, 'journal'),
-        (async () => {
-          const { db } = getFirebase()
-          if (!db) return null
-          const snap = await getDoc(doc(db, 'users', userId, 'meta', 'settings'))
-          return snap.exists() ? (snap.data() as UserSettings) : null
-        })(),
+        getSettingsDoc(userId),
       ])
       return {
         habits: habits.map(migrateHabit),
@@ -228,7 +280,7 @@ function makeFirebaseApi(userId: string): StorageApi {
         tasks,
         focusSessions,
         journal,
-        settings: { ...DEFAULT_SETTINGS, ...(settingsDoc ?? {}) },
+        settings: migrateSettings(settingsDoc),
         meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
       }
     },
@@ -387,6 +439,29 @@ export function parseImportFile(text: string): AppDataSnapshot {
   if (!parsed || typeof parsed !== 'object') throw new Error('Invalid backup file')
   if (!Array.isArray(parsed.habits) || !Array.isArray(parsed.logs)) {
     throw new Error('Backup file is missing habits or logs')
+  }
+  const optionalCollections: Array<keyof Pick<AppDataSnapshot, 'tasks' | 'focusSessions' | 'journal' | 'highlights' | 'monthlyQuotes'>> = [
+    'tasks',
+    'focusSessions',
+    'journal',
+    'highlights',
+    'monthlyQuotes',
+  ]
+  for (const key of optionalCollections) {
+    if (parsed[key] !== undefined && !Array.isArray(parsed[key])) {
+      throw new Error(`Backup file has an invalid ${key} collection`)
+    }
+  }
+  const records = [...parsed.habits, ...parsed.logs]
+  if (records.some((record) => !record || typeof record !== 'object' || Array.isArray(record))) {
+    throw new Error('Backup file contains an invalid habit or check-in record')
+  }
+  const reflectionRecords = [...(parsed.highlights ?? []), ...(parsed.monthlyQuotes ?? [])]
+  if (reflectionRecords.some((record) => !record || typeof record !== 'object' || Array.isArray(record))) {
+    throw new Error('Backup file contains an invalid highlight or quote')
+  }
+  if (parsed.settings !== undefined && (!parsed.settings || typeof parsed.settings !== 'object' || Array.isArray(parsed.settings))) {
+    throw new Error('Backup file has invalid settings')
   }
   return migrateSnapshot(parsed)
 }

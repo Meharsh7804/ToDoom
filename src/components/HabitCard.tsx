@@ -36,6 +36,7 @@ export function HabitCard({
   onFreeze,
   onUndo,
   onIncrement,
+  onInspect,
   onEdit,
 }: {
   habit: Habit
@@ -48,6 +49,7 @@ export function HabitCard({
   onFreeze: () => void
   onUndo: () => void
   onIncrement?: (delta: number) => void
+  onInspect?: () => void
   onEdit: () => void
 }) {
   const Icon = getHabitIcon(habit.icon)
@@ -134,6 +136,18 @@ export function HabitCard({
       <button type="button" onClick={onEdit} className="ritual-action border-t border-[var(--hairline)] pt-2">
         Edit ritual
       </button>
+      {onInspect && (
+        <button
+          type="button"
+          onClick={() => {
+            onInspect()
+            setMenuOpen(false)
+          }}
+          className="ritual-action"
+        >
+          Inspect cue stack
+        </button>
+      )}
     </>
   )
 

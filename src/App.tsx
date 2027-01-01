@@ -11,8 +11,9 @@ import { useCircadianTheme } from "./themeEngine"
 
 function AppInner() {
   const { ready, settings } = useApp()
-  const { phaseLabel } = useCircadianTheme()
+  const { phaseLabel } = useCircadianTheme(settings)
   const [tab, setTab] = useState<TabId>("today")
+  const [quickAddToken, setQuickAddToken] = useState(0)
 
   if (!ready) {
     return (
@@ -30,9 +31,22 @@ function AppInner() {
   }
 
   return (
-    <AppShell active={tab} onChange={setTab} phaseLabel={phaseLabel}>
+    <AppShell
+      active={tab}
+      onChange={setTab}
+      phaseLabel={phaseLabel}
+      onQuickAdd={() => {
+        setTab("habits")
+        setQuickAddToken((token) => token + 1)
+      }}
+    >
       {tab === "today" && <TodayPage onNavigate={setTab} />}
-      {tab === "habits" && <HabitsPage />}
+      {tab === "habits" && (
+        <HabitsPage
+          quickAddToken={quickAddToken}
+          onQuickAddConsumed={() => setQuickAddToken(0)}
+        />
+      )}
       {tab === "analytics" && <AnalyticsPage />}
       {tab === "journal" && <JournalPage />}
       {tab === "settings" && <SettingsPage />}

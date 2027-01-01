@@ -148,6 +148,29 @@ export function saveMonthlyQuote(
   emit()
 }
 
+export function clearAllReflections(): void {
+  if (typeof window === 'undefined') return
+  const keysToRemove: string[] = []
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index)
+    if (key?.startsWith(HIGHLIGHT_PREFIX) || key?.startsWith(QUOTE_PREFIX)) {
+      keysToRemove.push(key)
+    }
+  }
+  for (const key of keysToRemove) localStorage.removeItem(key)
+  emit()
+}
+
+export function replaceAllReflections(highlights: HighlightEntry[], quotes: MonthlyQuote[]): void {
+  clearAllReflections()
+  for (const highlight of highlights) {
+    if (highlight.text.trim()) saveHighlight(highlight.date, highlight.text, highlight.sourceMicroWin)
+  }
+  for (const quote of quotes) {
+    if (quote.text.trim()) saveMonthlyQuote(quote.month, quote.text, quote.sourceHighlightDate)
+  }
+}
+
 /** Promote a habit log's microWin directly into that date's Highlight. */
 export function pinMicroWinToHighlight(date: string, microWin: string, logId?: string): void {
   const text = microWin.trim()

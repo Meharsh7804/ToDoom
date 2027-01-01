@@ -9,11 +9,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { buildHabitScorecard, buildIdentityRoster, buildPlateauSeries, filterScorecard } from '../services/analyticsEngine'
+import { buildHabitScorecard, buildIdentityRoster, buildOverallHeatmap, buildPlateauSeries, filterScorecard } from '../services/analyticsEngine'
 import type { AuditRating } from '../types'
 import { useApp } from '../context/AppContext'
 import { todayKey } from '../utils'
 import { MonthlyHighlightsCalendar } from '../components/MonthlyHighlightsCalendar'
+import { ContributionHeatmap } from '../components/ContributionHeatmap'
 
 const FILTERS: { value: AuditRating | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -28,20 +29,19 @@ function AnalyticsPage() {
   const today = todayKey()
   const identities = useMemo(() => buildIdentityRoster(habits, logs, 30, today), [habits, logs, today])
   const plateau = useMemo(() => buildPlateauSeries(logs, 90, today), [logs, today])
+  const heatmap = useMemo(() => buildOverallHeatmap(habits, logs, 112, today), [habits, logs, today])
   const scorecard = useMemo(() => filterScorecard(buildHabitScorecard(habits, logs, today), rating), [habits, logs, today, rating])
   const ratingSymbol: Record<AuditRating, string> = { positive: '+', neutral: '=', negative: '-' }
 
   return (
-    <div className="space-y-5 pb-8">
-      <header>
+    <div className="analytics-dashboard grid grid-cols-1 gap-5 pb-8 md:grid-cols-2 xl:grid-cols-3">
+      <header className="md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--text-soft)]">Patterns over time</p>
         <h1 className="mt-1 font-display text-2xl font-semibold text-[var(--text)]">Analytics & audit</h1>
         <p className="mt-1 text-[13px] text-[var(--text-muted)]">Measure the votes, not just the streaks.</p>
       </header>
 
-      <MonthlyHighlightsCalendar />
-
-      <section className="editorial-panel">
+      <section className="editorial-panel analytics-plateau md:col-span-2 xl:col-span-3">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="font-display text-lg font-semibold text-[var(--text)]">Cumulative votes</h2>
@@ -76,7 +76,7 @@ function AnalyticsPage() {
         </p>
       </section>
 
-      <section className="editorial-panel">
+      <section className="editorial-panel analytics-roster">
         <div className="mb-4">
           <h2 className="font-display text-lg font-semibold text-[var(--text)]">Identity roster</h2>
           <p className="text-[11px] text-[var(--text-soft)]">Consistency is votes earned against scheduled opportunities over the last 30 days.</p>
@@ -101,7 +101,15 @@ function AnalyticsPage() {
         </div>
       </section>
 
-      <section className="editorial-panel">
+      <section className="editorial-panel analytics-heatmap">
+        <div className="mb-4">
+          <h2 className="font-display text-lg font-semibold text-[var(--text)]">Contribution heatmap</h2>
+          <p className="text-[11px] text-[var(--text-soft)]">A quieter view of the days you showed up.</p>
+        </div>
+        <ContributionHeatmap cells={heatmap} weeks={16} />
+      </section>
+
+      <section className="editorial-panel analytics-scorecard">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-semibold text-[var(--text)]">Habit scorecard</h2>
@@ -153,6 +161,10 @@ function AnalyticsPage() {
           {scorecard.length === 0 && <p className="py-3 text-[12px] text-[var(--text-soft)]">No habits match this scorecard filter.</p>}
         </div>
       </section>
+
+      <div className="md:col-span-2 xl:col-span-3">
+        <MonthlyHighlightsCalendar />
+      </div>
     </div>
   )
 }

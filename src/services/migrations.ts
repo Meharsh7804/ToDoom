@@ -1,14 +1,53 @@
-import type { Habit, HabitLog, AppDataSnapshot, CompletionMode } from '../types'
-import { CURRENT_SCHEMA_VERSION } from '../types'
+import type { Habit, HabitLog, AppDataSnapshot, CompletionMode, UserSettings } from '../types'
+import { CURRENT_SCHEMA_VERSION, DEFAULT_SETTINGS } from '../types'
 
 /**
  * Schema migrations for ToDoom's local + Firestore data.
  *
- * Phase 3 (schema v3) adds optional Atomic Habits fields to Habit/HabitLog.
- * Because every new field is optional, v1 data loads without destruction;
- * these helpers normalise records so the engines and UI can rely on
- * array/number defaults and infer a completionMode for legacy logs.
+ * Schema v3 added optional Atomic Habits fields; schema v4 adds persisted
+ * appearance, circadian, and experience preferences. Older records retain
+ * their data while receiving safe defaults for newly introduced fields.
  */
+
+function isThemeMode(value: unknown): value is UserSettings['theme'] {
+  return value === 'light' || value === 'dark' || value === 'system'
+}
+
+function isCircadianPhase(value: unknown): value is UserSettings['circadianPhase'] {
+  return value === 'dawn' || value === 'daylight' || value === 'golden' || value === 'night'
+}
+
+export function migrateSettings(raw: Partial<UserSettings> | null | undefined): UserSettings {
+  const settings = raw ?? {}
+  return {
+    ...DEFAULT_SETTINGS,
+    ...settings,
+    theme: isThemeMode(settings.theme) ? settings.theme : DEFAULT_SETTINGS.theme,
+    accentColor: typeof settings.accentColor === 'string' ? settings.accentColor : DEFAULT_SETTINGS.accentColor,
+    circadianMode: settings.circadianMode === 'locked' ? 'locked' : 'auto',
+    circadianPhase: isCircadianPhase(settings.circadianPhase) ? settings.circadianPhase : DEFAULT_SETTINGS.circadianPhase,
+    notificationsEnabled: typeof settings.notificationsEnabled === 'boolean'
+      ? settings.notificationsEnabled
+      : DEFAULT_SETTINGS.notificationsEnabled,
+    dayStartHour: Number.isInteger(settings.dayStartHour) && settings.dayStartHour !== undefined
+      && settings.dayStartHour >= 0 && settings.dayStartHour <= 23
+      ? settings.dayStartHour
+      : DEFAULT_SETTINGS.dayStartHour,
+    weekStartsOn: settings.weekStartsOn === 0 ? 0 : 1,
+    compactHabitRows: typeof settings.compactHabitRows === 'boolean'
+      ? settings.compactHabitRows
+      : DEFAULT_SETTINGS.compactHabitRows,
+    reduceMotion: typeof settings.reduceMotion === 'boolean' ? settings.reduceMotion : DEFAULT_SETTINGS.reduceMotion,
+    audioFeedback: typeof settings.audioFeedback === 'boolean' ? settings.audioFeedback : DEFAULT_SETTINGS.audioFeedback,
+    userName: typeof settings.userName === 'string' ? settings.userName : DEFAULT_SETTINGS.userName,
+    onboardingComplete: typeof settings.onboardingComplete === 'boolean'
+      ? settings.onboardingComplete
+      : DEFAULT_SETTINGS.onboardingComplete,
+    installBannerDismissed: typeof settings.installBannerDismissed === 'boolean'
+      ? settings.installBannerDismissed
+      : DEFAULT_SETTINGS.installBannerDismissed,
+  }
+}
 
 export function migrateHabit(raw: Partial<Habit> | null | undefined): Habit {
   const h = (raw ?? {}) as Partial<Habit>
@@ -91,7 +130,7 @@ export function migrateSnapshot(input: Partial<AppDataSnapshot> | null | undefin
     tasks: Array.isArray(s.tasks) ? s.tasks : [],
     focusSessions: Array.isArray(s.focusSessions) ? s.focusSessions : [],
     journal: Array.isArray(s.journal) ? s.journal : [],
-    settings: s.settings as AppDataSnapshot['settings'],
+    settings: migrateSettings(s.settings),
     highlights: Array.isArray(s.highlights) ? s.highlights : [],
     monthlyQuotes: Array.isArray(s.monthlyQuotes) ? s.monthlyQuotes : [],
   }

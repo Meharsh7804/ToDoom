@@ -2,11 +2,47 @@
 import type { User } from 'firebase/auth'
 import type { Habit, HabitLog, Task, FocusSession, JournalEntry, UserSettings, AppDataSnapshot, CompletionMode } from '../types'
 import { DEFAULT_SETTINGS } from '../types'
-import { getStorage, loadLocalStore, saveLocalStore, makeSeedHabits, exportSnapshot, downloadJson, downloadCsv, parseImportFile } from '../services/storageService'
+import { getStorage, loadLocalStore, saveLocalStore, clearLocalStore, makeSeedHabits, exportSnapshot, downloadJson, downloadCsv, parseImportFile } from '../services/storageService'
 import type { LocalStore, StorageApi } from '../services/storageService'
-import { sanitizeAfterHabitId } from '../services/migrations'
-import { ensureAnonymousAuth, subscribeAuth, isFirebaseConfigured, linkGoogleAccount } from '../lib/firebase'
-import { uid, todayKey } from '../utils/date'
+import { migrateSettings, sanitizeAfterHabitId } from '../services/migrations'
+import { ensureAnonymousAuth, subscribeAuth, isFirebaseConfigured, linkGoogleAccount, signOutGoogleAccount } from '../lib/firebase'
+import { clearAllReflections, replaceAllReflections } from '../services/reflectionService'
+import { markReminderFired, shouldFireReminder, showLocalNotification } from '../services/notificationService'
+import { clearLocalJournalImages } from '../services/journalCanvasService'
+import { setDayStartHour, uid, todayKey } from '../utils/date'
+
+const LOCAL_GUEST_MODE_KEY = 'todoom.localGuestMode'
+
+function mergeById<T extends { id: string }>(local: T[], remote: T[]): T[] {
+  const merged = new Map(remote.map((item) => [item.id, item]))
+  for (const item of local) {
+    if (!merged.has(item.id)) merged.set(item.id, item)
+  }
+  return [...merged.values()]
+}
+
+function playCompletionFeedback(): void {
+  if (typeof window === 'undefined') return
+  if (typeof navigator.vibrate === 'function') navigator.vibrate(12)
+  if (typeof window.AudioContext !== 'function') return
+  try {
+    const context = new window.AudioContext()
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    oscillator.type = 'sine'
+    oscillator.frequency.value = 660
+    gain.gain.setValueAtTime(0.0001, context.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.045, context.currentTime + 0.015)
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.12)
+    oscillator.connect(gain)
+    gain.connect(context.destination)
+    oscillator.start()
+    oscillator.stop(context.currentTime + 0.13)
+    window.setTimeout(() => { void context.close() }, 180)
+  } catch (error) {
+    console.warn('[feedback] completion sound is unavailable', error)
+  }
+}
 
 interface AppContextValue {
   ready: boolean
@@ -44,8 +80,10 @@ interface AppContextValue {
   exportCsv: () => void
   importBackup: (file: File) => Promise<{ ok: boolean; error?: string }>
   resetDemoData: () => Promise<void>
+  resetAllData: () => Promise<void>
   seedIfEmpty: () => Promise<void>
-  linkGoogle: () => Promise<{ ok: boolean; error?: string }>
+  linkGoogle: (allowSwitch?: boolean) => Promise<{ ok: boolean; error?: string }>
+  signOutGoogle: () => Promise<void>
   // ui
   activeDate: string
   setActiveDate: (d: string) => void
@@ -70,25 +108,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS)
   const [activeDate, setActiveDate] = useState<string>(todayKey())
   const storageRef = useRef<StorageApi>(getStorage(null))
+  const authUserIdRef = useRef<string | null>(null)
   const firebaseConfigured = isFirebaseConfigured()
 
   // Init auth + load data
   useEffect(() => {
     let mounted = true
+    let unsubscribeAuth: (() => void) | undefined
     async function init() {
-      if (firebaseConfigured) {
+      const localGuestMode = localStorage.getItem(LOCAL_GUEST_MODE_KEY) === 'true'
+      if (firebaseConfigured && !localGuestMode) {
         const u = await ensureAnonymousAuth()
         if (!mounted) return
         setUser(u)
+        authUserIdRef.current = u?.uid ?? null
         storageRef.current = getStorage(u?.uid ?? null)
         // subscribe to future auth changes (e.g. link to google)
-        subscribeAuth((next) => {
+        unsubscribeAuth = subscribeAuth((next) => {
           if (!mounted) return
+          const previousUserId = authUserIdRef.current
+          authUserIdRef.current = next?.uid ?? null
           setUser(next)
           storageRef.current = getStorage(next?.uid ?? null)
+          if (next && previousUserId && previousUserId !== next.uid) {
+            const nextStorage = getStorage(next.uid)
+            void nextStorage.loadAll().then((data) => {
+              if (!mounted || authUserIdRef.current !== next.uid) return
+              setHabits(data.habits)
+              setLogs(data.logs)
+              setTasks(data.tasks)
+              setFocusSessions(data.focusSessions)
+              setJournal(data.journal)
+              setSettings(migrateSettings(data.settings))
+            }).catch((error: unknown) => {
+              console.error('[auth] failed to load the switched account', error)
+            })
+          }
         })
       } else {
         storageRef.current = getStorage(null)
+        setUser(null)
       }
 
       try {
@@ -99,7 +158,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setTasks(data.tasks)
         setFocusSessions(data.focusSessions)
         setJournal(data.journal)
-        setSettings({ ...DEFAULT_SETTINGS, ...data.settings })
+        setSettings(migrateSettings(data.settings))
       } catch (err) {
         console.error('[app] failed to load data, falling back to local', err)
         const local = loadLocalStore()
@@ -110,14 +169,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setTasks(local.tasks)
         setFocusSessions(local.focusSessions)
         setJournal(local.journal)
-        setSettings({ ...DEFAULT_SETTINGS, ...local.settings })
+        setSettings(migrateSettings(local.settings))
       } finally {
         if (mounted) setReady(true)
       }
     }
     init()
-    return () => { mounted = false }
+    return () => {
+      mounted = false
+      unsubscribeAuth?.()
+    }
   }, [firebaseConfigured])
+
+  useEffect(() => {
+    setDayStartHour(settings.dayStartHour)
+    setActiveDate(todayKey())
+  }, [settings.dayStartHour])
+
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('reduce-motion', settings.reduceMotion)
+    root.dataset.compactHabitRows = String(settings.compactHabitRows)
+  }, [settings.compactHabitRows, settings.reduceMotion])
+
+  useEffect(() => {
+    if (!ready || !settings.notificationsEnabled) return
+    const checkReminder = () => {
+      const now = new Date()
+      const schedule = {
+        enabled: settings.notificationsEnabled,
+        time: settings.reminderTime,
+        quietStart: settings.quietHoursStart,
+        quietEnd: settings.quietHoursEnd,
+      }
+      if (shouldFireReminder(now, schedule)) {
+        const shown = showLocalNotification('A gentle ToDoom reminder', {
+          body: 'Take a moment to show up for one small habit.',
+        })
+        if (shown) markReminderFired(now)
+      }
+    }
+    checkReminder()
+    const timer = window.setInterval(checkReminder, 60_000)
+    return () => window.clearInterval(timer)
+  }, [ready, settings.notificationsEnabled, settings.reminderTime, settings.quietHoursStart, settings.quietHoursEnd])
 
   // Apply theme
   useEffect(() => {
@@ -174,6 +269,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await persist((api) => api.deleteHabit(id))
   }, [persist])
 
+  const resetAllData = useCallback(async () => {
+    const snapshot: AppDataSnapshot = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      habits: [],
+      logs: [],
+      tasks: [],
+      focusSessions: [],
+      journal: [],
+      settings: { ...DEFAULT_SETTINGS, onboardingComplete: true },
+    }
+    await persist((api) => api.replaceAll(snapshot))
+    setHabits([])
+    setLogs([])
+    setTasks([])
+    setFocusSessions([])
+    setJournal([])
+    setSettings(snapshot.settings)
+    try {
+      clearAllReflections()
+      await clearLocalJournalImages()
+      clearLocalStore()
+    } catch (error) {
+      console.error('[data] records were reset, but local cache cleanup was incomplete', error)
+      throw new Error('Records were reset, but some local cached data could not be cleared. Please retry.')
+    }
+  }, [persist])
+
   const completeHabitWithMode = useCallback(async (
     habit: Habit,
     date: string,
@@ -199,7 +322,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ? prev.map((log) => log.id === existing.id ? updated : log)
       : [...prev, updated])
     await persist((api) => api.saveLog(updated))
-  }, [logs, persist])
+    if (settings.audioFeedback && (!existing?.completed || existing.completionMode !== mode)) playCompletionFeedback()
+  }, [logs, persist, settings.audioFeedback])
 
   const freezeHabitDay = useCallback(async (habit: Habit, date: string) => {
     const now = new Date().toISOString()
@@ -261,15 +385,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const now = new Date().toISOString()
     const clamped = Math.max(0, value)
     const completed = habit.targetType === 'boolean' ? clamped >= 1 : clamped >= habit.targetValue
-    setLogs((prev) => {
-      const existing = prev.find((l) => l.habitId === habit.id && l.date === date)
-      const next: HabitLog = existing
-        ? { ...existing, value: clamped, completed, completionMode: completed ? 'full' : undefined, updatedAt: now }
-        : { id: uid('log'), habitId: habit.id, date, value: clamped, completed, completionMode: completed ? 'full' : undefined, createdAt: now, updatedAt: now }
-      void persist((api) => api.saveLog(next))
-      return existing ? prev.map((l) => (l.id === existing.id ? next : l)) : [...prev, next]
-    })
-  }, [persist])
+    const existing = logs.find((log) => log.habitId === habit.id && log.date === date)
+    const next: HabitLog = existing
+      ? { ...existing, value: clamped, completed, completionMode: completed ? 'full' : undefined, updatedAt: now }
+      : { id: uid('log'), habitId: habit.id, date, value: clamped, completed, completionMode: completed ? 'full' : undefined, createdAt: now, updatedAt: now }
+    setLogs((prev) => existing
+      ? prev.map((log) => log.id === existing.id ? next : log)
+      : [...prev, next])
+    await persist((api) => api.saveLog(next))
+    if (completed && !existing?.completed && settings.audioFeedback) playCompletionFeedback()
+  }, [logs, persist, settings.audioFeedback])
 
   const saveTask = useCallback(async (task: Task) => {
     setTasks((prev) => {
@@ -288,7 +413,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleTask = useCallback(async (task: Task) => {
     const updated: Task = { ...task, completed: !task.completed, updatedAt: new Date().toISOString() }
     await saveTask(updated)
-  }, [saveTask])
+    if (updated.completed && settings.audioFeedback) playCompletionFeedback()
+  }, [saveTask, settings.audioFeedback])
 
   const saveFocusSession = useCallback(async (session: FocusSession) => {
     setFocusSessions((prev) => {
@@ -333,12 +459,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const text = await file.text()
       const snapshot = parseImportFile(text)
       await persist((api) => api.replaceAll(snapshot))
+      replaceAllReflections(snapshot.highlights ?? [], snapshot.monthlyQuotes ?? [])
       setHabits(snapshot.habits)
       setLogs(snapshot.logs)
       setTasks(snapshot.tasks)
       setFocusSessions(snapshot.focusSessions)
       setJournal(snapshot.journal)
-      setSettings({ ...DEFAULT_SETTINGS, ...snapshot.settings })
+      setSettings(migrateSettings(snapshot.settings))
       return { ok: true }
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Import failed' }
@@ -373,11 +500,59 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await resetDemoData()
   }, [habits.length, resetDemoData, updateSettings])
 
-  const linkGoogle = useCallback(async () => {
-    const res = await linkGoogleAccount()
-    if (res.ok && res.user) setUser(res.user)
-    return { ok: res.ok, error: res.error }
-  }, [])
+  const linkGoogle = useCallback(async (allowSwitch = false) => {
+    const previousUserId = user?.uid
+    const res = await linkGoogleAccount(allowSwitch)
+    if (!res.ok || !res.user) return { ok: res.ok, error: res.error }
+    localStorage.removeItem(LOCAL_GUEST_MODE_KEY)
+    setUser(res.user)
+    if (previousUserId !== res.user.uid) {
+      const targetStorage = getStorage(res.user.uid)
+      const remote = await targetStorage.loadAll()
+      const merged: AppDataSnapshot = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        habits: mergeById(habits, remote.habits),
+        logs: mergeById(logs, remote.logs),
+        tasks: mergeById(tasks, remote.tasks),
+        focusSessions: mergeById(focusSessions, remote.focusSessions),
+        journal: mergeById(journal, remote.journal),
+        settings: { ...settings, ...remote.settings },
+      }
+      await targetStorage.replaceAll(merged)
+      storageRef.current = targetStorage
+      setHabits(merged.habits)
+      setLogs(merged.logs)
+      setTasks(merged.tasks)
+      setFocusSessions(merged.focusSessions)
+      setJournal(merged.journal)
+      setSettings(migrateSettings(merged.settings))
+    }
+    return { ok: true }
+  }, [user, habits, logs, tasks, focusSessions, journal, settings])
+
+  const signOutGoogle = useCallback(async () => {
+    const localSnapshot: LocalStore = {
+      habits,
+      logs,
+      tasks,
+      focusSessions,
+      journal,
+      settings,
+      meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+    }
+    saveLocalStore(localSnapshot)
+    localStorage.setItem(LOCAL_GUEST_MODE_KEY, 'true')
+    try {
+      await signOutGoogleAccount()
+      setUser(null)
+      authUserIdRef.current = null
+      storageRef.current = getStorage(null)
+    } catch (error) {
+      localStorage.removeItem(LOCAL_GUEST_MODE_KEY)
+      throw error
+    }
+  }, [habits, logs, tasks, focusSessions, journal, settings])
 
   const value = useMemo<AppContextValue>(() => ({
     ready,
@@ -409,11 +584,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     exportCsv: exportCsvFn,
     importBackup,
     resetDemoData,
+    resetAllData,
     seedIfEmpty,
     linkGoogle,
+    signOutGoogle,
     activeDate,
     setActiveDate,
-  }), [ready, user, firebaseConfigured, habits, logs, tasks, focusSessions, journal, settings, saveHabit, deleteHabit, toggleHabitCompletion, completeHabitWithMode, freezeHabitDay, undoHabitCheckIn, setHabitValue, saveTask, deleteTask, toggleTask, saveFocusSession, saveJournal, getJournalForDate, updateSettings, exportJson, exportCsvFn, importBackup, resetDemoData, seedIfEmpty, linkGoogle, activeDate])
+  }), [ready, user, firebaseConfigured, habits, logs, tasks, focusSessions, journal, settings, saveHabit, deleteHabit, toggleHabitCompletion, completeHabitWithMode, freezeHabitDay, undoHabitCheckIn, setHabitValue, saveTask, deleteTask, toggleTask, saveFocusSession, saveJournal, getJournalForDate, updateSettings, exportJson, exportCsvFn, importBackup, resetDemoData, resetAllData, seedIfEmpty, linkGoogle, signOutGoogle, activeDate])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

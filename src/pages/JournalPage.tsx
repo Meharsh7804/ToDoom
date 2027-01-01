@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { JournalCanvasEditor } from '../components/JournalCanvasEditor'
 import type { JournalCanvasEditorHandle } from '../components/JournalCanvasEditor'
@@ -11,9 +12,9 @@ import type {
   JournalScope,
   JournalTextElement,
 } from '../types'
-import { makeInitialJournalCanvas } from '../services/journalCanvasService'
+import { loadJournalImage, makeInitialJournalCanvas } from '../services/journalCanvasService'
 import { useReflections } from '../hooks/useReflections'
-import { todayKey } from '../utils'
+import { getMonthDays, parseDateKey, todayKey } from '../utils'
 
 function monthOf(date: string): string {
   return date.slice(0, 7)
@@ -44,6 +45,137 @@ function reviewPhotos(entry: JournalEntry): JournalImageElement[] {
   return entry.canvas?.elements.filter(
     (element): element is JournalImageElement => element.type === 'image',
   ) ?? []
+}
+
+function ArchivePhoto({ photo }: { photo: JournalImageElement }) {
+  const [src, setSrc] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    let objectUrl = ''
+    void loadJournalImage(photo.image).then((result) => {
+      if (cancelled) {
+        if (result.revoke) URL.revokeObjectURL(result.url)
+        return
+      }
+      if (result.revoke) objectUrl = result.url
+      setSrc(result.url)
+    }).catch((error: unknown) => {
+      console.warn('[journal] archive thumbnail unavailable', error)
+    })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [photo.image])
+
+  return src
+    ? <img className="journal-history-thumb" src={src} alt={photo.caption || photo.alt} />
+    : <span className="journal-history-thumb journal-history-thumb-empty" aria-label="Photo preview unavailable" />
+}
+
+function JournalArchivePanel({
+  journal,
+  activeMonth,
+  activeDate,
+  onSelectDate,
+  onOpenReview,
+}: {
+  journal: JournalEntry[]
+  activeMonth: string
+  activeDate: string
+  onSelectDate: (date: string) => void
+  onOpenReview: () => void
+}) {
+  const [month, setMonth] = useState(activeMonth)
+  useEffect(() => setMonth(activeMonth), [activeMonth])
+
+  const [year, monthNumber] = month.split('-').map(Number)
+  const dates = useMemo(() => getMonthDays(year, monthNumber - 1), [monthNumber, year])
+  const firstDayOffset = (parseDateKey(dates[0]).getDay() + 6) % 7
+  const cells: Array<string | null> = [...Array.from({ length: firstDayOffset }, () => null), ...dates]
+  const monthEntries = journal.filter((entry) => {
+    const period = reviewPeriod(entry)
+    return period.scope === 'monthly'
+      ? period.periodKey === month
+      : monthOf(period.periodKey) === month
+  }).sort((a, b) => reviewPeriod(b).periodKey.localeCompare(reviewPeriod(a).periodKey))
+  const entryDates = new Set(monthEntries.filter((entry) => reviewPeriod(entry).scope === 'daily').map((entry) => reviewPeriod(entry).periodKey))
+  const monthLabel = parseDateKey(`${month}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+
+  const changeMonth = (delta: number) => {
+    const [activeYear, activeMonth] = month.split('-').map(Number)
+    const date = new Date(activeYear, activeMonth - 1 + delta, 1)
+    setMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`)
+  }
+
+  return (
+    <aside className="journal-history-pane hidden md:flex">
+      <div className="journal-history-heading">
+        <p>YOUR JOURNAL</p>
+        <h2>Collected days</h2>
+      </div>
+      <section className="journal-history-calendar" aria-label={`${monthLabel} journal calendar`}>
+        <div className="journal-history-month">
+          <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}><ChevronLeft size={15} /></button>
+          <h3>{monthLabel}</h3>
+          <button type="button" aria-label="Next month" onClick={() => changeMonth(1)}><ChevronRight size={15} /></button>
+        </div>
+        <div className="journal-history-days">
+          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
+          {cells.map((date, index) => date ? (
+            <button
+              key={date}
+              type="button"
+              aria-current={date === activeDate ? 'date' : undefined}
+              data-has-entry={entryDates.has(date)}
+              onClick={() => onSelectDate(date)}
+            >
+              {Number(date.slice(-2))}
+            </button>
+          ) : <span key={`empty-${index}`} />)}
+        </div>
+      </section>
+
+      <section className="journal-month-summary">
+        <div>
+          <span>Pages this month</span>
+          <strong>{monthEntries.length}</strong>
+        </div>
+        <button type="button" onClick={onOpenReview}>Monthly review <ChevronRight size={13} /></button>
+      </section>
+
+      <section className="journal-history-list">
+        <div className="journal-history-list-heading">
+          <h3>Recent entries</h3>
+          <span>{monthEntries.length}</span>
+        </div>
+        {monthEntries.length > 0 ? monthEntries.slice(0, 12).map((historyEntry) => {
+          const period = reviewPeriod(historyEntry)
+          const photos = reviewPhotos(historyEntry)
+          const date = period.scope === 'daily' ? period.periodKey : `${period.periodKey}-01`
+          const text = reviewText(historyEntry)[0]
+          return (
+            <button
+              key={`${period.scope}:${period.periodKey}`}
+              type="button"
+              className="journal-history-entry"
+              onClick={() => onSelectDate(date)}
+            >
+              <span className="journal-history-entry-date">{period.scope === 'daily' ? period.periodKey.slice(-2) : 'M'}<small>{period.scope === 'daily' ? 'DAY' : 'MONTH'}</small></span>
+              <span className="journal-history-entry-copy">
+                <strong>{period.scope === 'daily' ? parseDateKey(date).toLocaleDateString(undefined, { weekday: 'short' }) : monthLabel}</strong>
+                <span>{text || historyEntry.mood || 'A page saved'}</span>
+                {photos.length > 0 && <span className="journal-history-photos">{photos.slice(0, 3).map((photo) => <ArchivePhoto key={photo.id} photo={photo} />)}</span>}
+              </span>
+            </button>
+          )
+        }) : (
+          <p className="journal-history-empty">Saved pages from this month will appear here.</p>
+        )}
+      </section>
+    </aside>
+  )
 }
 
 function JournalPage() {
@@ -148,6 +280,12 @@ function JournalPage() {
     if (await flushCurrentView()) setMobileCanvasOverride(false)
   }
 
+  const selectArchiveDate = async (date: string) => {
+    if (!(await flushCurrentView())) return
+    setScope('daily')
+    setDailyDate(date)
+  }
+
   const reviewEntries = useMemo(() => {
     const entriesByPeriod = new Map<string, JournalEntry>()
     for (const candidate of journal) {
@@ -171,7 +309,7 @@ function JournalPage() {
   const reviewHighlights = [...reflections.monthHighlights].reverse()
 
   return (
-    <div className="space-y-5 pb-28">
+    <div className="journal-page-shell pb-28">
       {showMobileStream ? (
         <MobileJournalStream
           key={`${scope}-${periodKey}`}
@@ -188,7 +326,15 @@ function JournalPage() {
           onSave={saveJournalRecord}
         />
       ) : (
-        <div className="space-y-5">
+        <div className="journal-split-layout">
+          <JournalArchivePanel
+            journal={journal}
+            activeMonth={reviewMonth}
+            activeDate={dailyDate}
+            onSelectDate={(date) => void selectArchiveDate(date)}
+            onOpenReview={() => setReviewOpen(true)}
+          />
+          <div className="journal-main-pane space-y-5">
           {isMobileViewport && (
             <button type="button" className="mobile-stream-toggle" onClick={() => void returnToStream()}>
               Return to journal stream
@@ -242,10 +388,13 @@ function JournalPage() {
             scope={scope}
             periodKey={periodKey}
             initialDocument={initialDocument}
+            initialMood={entry?.mood}
+            initialEnergy={entry?.energy}
             userId={user?.uid ?? null}
             highlights={reflections.monthHighlights}
             onSave={saveJournalRecord}
           />
+          </div>
         </div>
       )}
 

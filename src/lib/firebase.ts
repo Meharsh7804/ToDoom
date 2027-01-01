@@ -8,6 +8,7 @@ import {
   linkWithRedirect,
   getRedirectResult,
   signInWithPopup,
+  signOut,
   type Auth,
   type User,
 } from 'firebase/auth'
@@ -111,21 +112,33 @@ export async function ensureAnonymousAuth(): Promise<User | null> {
   })
 }
 
-export async function linkGoogleAccount(): Promise<{ ok: boolean; error?: string; user?: User }> {
+export async function linkGoogleAccount(
+  allowSwitch = false,
+): Promise<{ ok: boolean; error?: string; user?: User }> {
   const { auth: a } = getFirebase()
-  if (!a || !a.currentUser) return { ok: false, error: 'Not signed in.' }
+  if (!a) return { ok: false, error: 'Firebase is not configured.' }
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
+  if (!a.currentUser) {
+    try {
+      const result = await signInWithPopup(a, provider)
+      return { ok: true, user: result.user }
+    } catch (err: unknown) {
+      return { ok: false, error: friendlyAuthError(err) }
+    }
+  }
   try {
     const result = await linkWithPopup(a.currentUser, provider)
     return { ok: true, user: result.user }
   } catch (err: unknown) {
-    const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: string }).code) : ''
-    // If credential already in use, fall back to sign-in (merges by switching user - we handle by informing user)
+    const code = errorCode(err)
     if (code === 'auth/credential-already-in-use') {
+      if (!allowSwitch) {
+        return { ok: false, error: 'ACCOUNT_EXISTS' }
+      }
       try {
         const result = await signInWithPopup(a, provider)
-        return { ok: true, user: result.user, error: 'SIGNED_IN_EXISTING' }
+        return { ok: true, user: result.user }
       } catch (e) {
         return { ok: false, error: friendlyAuthError(e) }
       }
@@ -142,8 +155,20 @@ export async function linkGoogleAccount(): Promise<{ ok: boolean; error?: string
   }
 }
 
+export async function signOutGoogleAccount(): Promise<void> {
+  const { auth: a } = getFirebase()
+  if (!a) throw new Error('Firebase is not configured.')
+  await signOut(a)
+}
+
+function errorCode(err: unknown): string {
+  return typeof err === 'object' && err !== null && 'code' in err
+    ? String(err.code)
+    : ''
+}
+
 function friendlyAuthError(err: unknown): string {
-  const code = typeof err === 'object' && err && 'code' in err ? String((err as { code: string }).code) : ''
+  const code = errorCode(err)
   const map: Record<string, string> = {
     'auth/popup-closed-by-user': 'Sign-in popup was closed before finishing.',
     'auth/cancelled-popup-request': 'Sign-in was cancelled.',

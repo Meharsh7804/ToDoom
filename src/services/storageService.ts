@@ -151,7 +151,25 @@ async function getSettingsDoc(userId: string): Promise<UserSettings | null> {
 }
 
 async function setOne<T extends { id: string }>(uid: string, name: string, item: T): Promise<void> {
-  await setDoc(userDoc(uid, name, item.id), item, { merge: true })
+  await setDoc(userDoc(uid, name, item.id), omitUndefined(item), { merge: true })
+}
+
+function omitUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => omitUndefined(item)) as T
+  }
+  if (value !== null && typeof value === 'object') {
+    const prototype = Object.getPrototypeOf(value)
+    if (prototype === Object.prototype || prototype === null) {
+      const entries = Object.entries(value)
+        .filter(([, item]) => item !== undefined)
+        .map(([key, item]) => [key, omitUndefined(item)])
+      return Object.fromEntries(entries) as T
+    }
+  }
+  return value
 }
 
 async function deleteOne(uid: string, name: string, id: string): Promise<void> {
@@ -303,7 +321,7 @@ function makeFirebaseApi(userId: string): StorageApi {
     async saveSettings(settings) {
       const { db } = getFirebase()
       if (!db) return
-      await setDoc(doc(db, 'users', userId, 'meta', 'settings'), settings, { merge: true })
+      await setDoc(doc(db, 'users', userId, 'meta', 'settings'), omitUndefined(settings), { merge: true })
     },
     async replaceAll(data) {
       const { db } = getFirebase()
@@ -344,7 +362,7 @@ function makeFirebaseApi(userId: string): StorageApi {
       for (let i = 0; i < addItems.length; i += 450) {
         const batch = writeBatch(db)
         for (const op of addItems.slice(i, i + 450)) {
-          batch.set(doc(db, 'users', userId, op.col, op.item.id), op.item)
+          batch.set(doc(db, 'users', userId, op.col, op.item.id), omitUndefined(op.item))
         }
         await batch.commit()
       }

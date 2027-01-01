@@ -34,6 +34,19 @@ describe('AddHabitModal', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByText('A new ritual')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save this habit')
+  })
+
+  it('shows an error when the save operation rejects', async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error('Permission denied'))
+    render(<AddHabitModal habit={null} onClose={vi.fn()} onSave={onSave} />)
+
+    fireEvent.change(screen.getByPlaceholderText('e.g. Morning walk'), {
+      target: { value: 'Read a book' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create habit' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Permission denied')
   })
 
   it('renders an icon glyph in the icon picker', () => {

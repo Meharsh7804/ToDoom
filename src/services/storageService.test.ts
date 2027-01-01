@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDoc, getDocFromCache, getDocs, getDocsFromCache } from 'firebase/firestore'
+import { getDoc, getDocFromCache, getDocs, getDocsFromCache, setDoc } from 'firebase/firestore'
 import { DEFAULT_SETTINGS } from '../types'
+import type { Habit } from '../types'
 import type { LocalStore } from './storageService'
 import { getStorage, loadLocalStore, parseImportFile, saveLocalStore } from './storageService'
 
@@ -84,6 +85,41 @@ describe('Firebase offline reads', () => {
       logs: [],
       journal: {},
     }))).toThrow('Backup file has an invalid journal collection')
+  })
+})
+
+describe('Firestore writes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('omits undefined optional habit fields so Firestore accepts new habits', async () => {
+    const habit: Habit = {
+      id: 'habit-1',
+      name: 'Read',
+      icon: 'BookOpen',
+      color: '#D4A359',
+      category: 'study',
+      frequency: { type: 'daily' },
+      targetType: 'boolean',
+      targetValue: 1,
+      timeOfDay: 'evening',
+      createdAt: '2027-01-01T00:00:00.000Z',
+      archived: false,
+      paused: false,
+      order: 1,
+      freezeDaysUsed: [],
+      graceDaysPerWeek: 1,
+      afterHabitId: undefined,
+      unit: undefined,
+    }
+
+    await getStorage('user-1').saveHabit(habit)
+
+    const payload = vi.mocked(setDoc).mock.calls[0][1]
+    expect(payload).not.toHaveProperty('afterHabitId')
+    expect(payload).not.toHaveProperty('unit')
+    expect(payload).toHaveProperty('name', 'Read')
   })
 })
 

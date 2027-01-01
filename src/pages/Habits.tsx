@@ -86,9 +86,16 @@ function HabitsPage({
   }
 
   const saveEditedHabit = async (habit: Habit): Promise<boolean> => {
-    const saved = await run(() => saveHabit(habit), 'Habit saved.')
-    if (saved) setSelectedHabitId(habit.id)
-    return saved
+    try {
+      await saveHabit(habit)
+      setToast('Habit saved.')
+      setSelectedHabitId(habit.id)
+      return true
+    } catch (error) {
+      console.error('[habits] save failed', error)
+      setToast(error instanceof Error ? `Could not save: ${error.message}` : 'Could not save the habit.')
+      throw error
+    }
   }
 
   return (

@@ -65,6 +65,7 @@ export function AddHabitModal({
   )
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   const set = <K extends keyof Habit>(key: K, value: Habit[K]) => setDraft((d) => ({ ...d, [key]: value }))
 
@@ -80,6 +81,7 @@ export function AddHabitModal({
     const frequency = buildFrequency()
     const targetValue = draft.targetType === 'boolean' ? 1 : Math.max(1, Number(draft.targetValue) || 1)
     setSaving(true)
+    setSaveError('')
     try {
       const saved = await onSave({
         ...draft,
@@ -90,7 +92,14 @@ export function AddHabitModal({
         targetValue,
         unit: draft.targetType === 'boolean' ? '' : (draft.unit?.trim() || (draft.targetType === 'duration' ? 'mins' : 'times')),
       })
-      if (saved !== false) onClose()
+      if (saved === false) {
+        setSaveError('Could not save this habit. Check your connection and try again.')
+        return
+      }
+      onClose()
+    } catch (error) {
+      console.error('[habits] modal save failed', error)
+      setSaveError(error instanceof Error ? error.message : 'Could not save this habit. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -388,6 +397,11 @@ export function AddHabitModal({
             </button>
           </div>
         </div>
+        {saveError && (
+          <p role="alert" className="border-t border-[var(--danger)]/30 px-5 py-3 text-[12px] text-[var(--danger)]">
+            {saveError}
+          </p>
+        )}
       </div>
     </div>
   )

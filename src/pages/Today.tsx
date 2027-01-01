@@ -127,7 +127,15 @@ function TodayPage({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   }
 
   const saveEditedHabit = async (habit: Habit): Promise<boolean> => {
-    return runAction(() => saveHabit(habit), 'Habit saved.')
+    try {
+      await saveHabit(habit)
+      setToast('Habit saved.')
+      return true
+    } catch (error) {
+      console.error('[today] habit save failed', error)
+      setToast(error instanceof Error ? `Could not save: ${error.message}` : 'Could not save the habit.')
+      throw error
+    }
   }
 
   const saveHighlight = useCallback(() => {

@@ -170,9 +170,13 @@ export interface JournalEntry {
 
 export type ThemeMode = 'dark' | 'light' | 'system'
 export type CircadianPhase = 'dawn' | 'daylight' | 'golden' | 'night'
+export type CardDensity = 'comfortable' | 'compact'
+export type ThemeContrast = 'deep' | 'charcoal'
+export type HabitQuickFilter = 'all' | 'morning' | 'evening' | 'done' | 'pending'
 
 export interface UserSettings {
   theme: ThemeMode
+  themeContrast: ThemeContrast
   accentColor: string
   circadianMode: 'auto' | 'locked'
   circadianPhase: CircadianPhase
@@ -184,6 +188,11 @@ export interface UserSettings {
   weekStartsOn: 0 | 1 // 0=Sun, 1=Mon
   showCompletedHabits: boolean
   compactHabitRows: boolean
+  cardDensity: CardDensity
+  showHighlight: boolean
+  showTodayMeasure: boolean
+  groupByTimeOfDay: boolean
+  defaultHabitFilter: HabitQuickFilter
   reduceMotion: boolean
   audioFeedback: boolean
   userName: string
@@ -218,6 +227,7 @@ export const CURRENT_SCHEMA_VERSION = 4
 
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: 'dark',
+  themeContrast: 'deep',
   accentColor: '#D4A359',
   circadianMode: 'auto',
   circadianPhase: 'golden',
@@ -229,6 +239,11 @@ export const DEFAULT_SETTINGS: UserSettings = {
   weekStartsOn: 1,
   showCompletedHabits: true,
   compactHabitRows: false,
+  cardDensity: 'comfortable',
+  showHighlight: true,
+  showTodayMeasure: true,
+  groupByTimeOfDay: true,
+  defaultHabitFilter: 'all',
   reduceMotion: false,
   audioFeedback: false,
   userName: '',

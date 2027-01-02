@@ -7,6 +7,8 @@ import { CURRENT_SCHEMA_VERSION, DEFAULT_SETTINGS } from '../types'
  * Schema v3 added optional Atomic Habits fields; schema v4 adds persisted
  * appearance, circadian, and experience preferences. Older records retain
  * their data while receiving safe defaults for newly introduced fields.
+ * Dashboard layout, card density, contrast, and default filter preferences
+ * are additive and backfilled by `migrateSettings` without a version bump.
  */
 
 function isThemeMode(value: unknown): value is UserSettings['theme'] {
@@ -17,12 +19,25 @@ function isCircadianPhase(value: unknown): value is UserSettings['circadianPhase
   return value === 'dawn' || value === 'daylight' || value === 'golden' || value === 'night'
 }
 
+function isHabitQuickFilter(value: unknown): value is UserSettings['defaultHabitFilter'] {
+  return value === 'all' || value === 'morning' || value === 'evening' || value === 'done' || value === 'pending'
+}
+
 export function migrateSettings(raw: Partial<UserSettings> | null | undefined): UserSettings {
   const settings = raw ?? {}
+  const legacyCompact = typeof settings.compactHabitRows === 'boolean' ? settings.compactHabitRows : undefined
+  const cardDensity = settings.cardDensity === 'compact' || settings.cardDensity === 'comfortable'
+    ? settings.cardDensity
+    : legacyCompact
+      ? 'compact'
+      : DEFAULT_SETTINGS.cardDensity
   return {
     ...DEFAULT_SETTINGS,
     ...settings,
     theme: isThemeMode(settings.theme) ? settings.theme : DEFAULT_SETTINGS.theme,
+    themeContrast: settings.themeContrast === 'charcoal' || settings.themeContrast === 'deep'
+      ? settings.themeContrast
+      : DEFAULT_SETTINGS.themeContrast,
     accentColor: typeof settings.accentColor === 'string' ? settings.accentColor : DEFAULT_SETTINGS.accentColor,
     circadianMode: settings.circadianMode === 'locked' ? 'locked' : 'auto',
     circadianPhase: isCircadianPhase(settings.circadianPhase) ? settings.circadianPhase : DEFAULT_SETTINGS.circadianPhase,
@@ -34,9 +49,20 @@ export function migrateSettings(raw: Partial<UserSettings> | null | undefined): 
       ? settings.dayStartHour
       : DEFAULT_SETTINGS.dayStartHour,
     weekStartsOn: settings.weekStartsOn === 0 ? 0 : 1,
-    compactHabitRows: typeof settings.compactHabitRows === 'boolean'
-      ? settings.compactHabitRows
-      : DEFAULT_SETTINGS.compactHabitRows,
+    compactHabitRows: legacyCompact ?? cardDensity === 'compact',
+    cardDensity,
+    showHighlight: typeof settings.showHighlight === 'boolean'
+      ? settings.showHighlight
+      : DEFAULT_SETTINGS.showHighlight,
+    showTodayMeasure: typeof settings.showTodayMeasure === 'boolean'
+      ? settings.showTodayMeasure
+      : DEFAULT_SETTINGS.showTodayMeasure,
+    groupByTimeOfDay: typeof settings.groupByTimeOfDay === 'boolean'
+      ? settings.groupByTimeOfDay
+      : DEFAULT_SETTINGS.groupByTimeOfDay,
+    defaultHabitFilter: isHabitQuickFilter(settings.defaultHabitFilter)
+      ? settings.defaultHabitFilter
+      : DEFAULT_SETTINGS.defaultHabitFilter,
     reduceMotion: typeof settings.reduceMotion === 'boolean' ? settings.reduceMotion : DEFAULT_SETTINGS.reduceMotion,
     audioFeedback: typeof settings.audioFeedback === 'boolean' ? settings.audioFeedback : DEFAULT_SETTINGS.audioFeedback,
     userName: typeof settings.userName === 'string' ? settings.userName : DEFAULT_SETTINGS.userName,

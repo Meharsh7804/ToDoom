@@ -2,12 +2,19 @@ import type { ReactNode } from 'react'
 import {
   BarChart3,
   BookOpen,
+  Flame,
   Home,
   ListChecks,
   Plus,
   Settings as SettingsIcon,
 } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import {
+  computeStreak,
+  getTodayProgress,
+  isHabitDueOnDate,
+  isWeeklyHabit,
+} from '../services/streakEngine'
 import { formatDisplayDate, todayKey } from '../utils'
 
 export type TabId = 'today' | 'habits' | 'journal' | 'analytics' | 'settings'
@@ -44,7 +51,7 @@ function NavigationItems({
         key={item.id}
         type="button"
         onClick={() => onChange(item.id)}
-        className={mobile ? 'nav-item' : 'nav-rail-item'}
+        className={mobile ? 'nav-item' : 'nav-rail-item flex w-full items-center justify-start gap-3 text-left'}
         aria-current={isActive ? 'page' : undefined}
         aria-label={item.label}
       >
@@ -84,49 +91,77 @@ export function Sidebar({
   phaseLabel: string
   onQuickAdd: () => void
 }) {
-  const { settings } = useApp()
+  const { settings, habits, logs } = useApp()
   const displayName = settings.userName.trim() || 'Your practice'
   const initial = settings.userName.trim().slice(0, 1).toUpperCase() || 'T'
+  const today = todayKey()
+  const progress = getTodayProgress(habits, logs, today)
+  const topStreak = habits
+    .filter((habit) => !habit.archived && !habit.paused && (isWeeklyHabit(habit) || isHabitDueOnDate(habit, today)))
+    .reduce((best, habit) => Math.max(best, computeStreak(habit, logs, today).currentStreak), 0)
+  const progressMax = Math.max(1, progress.total)
 
   return (
-    <aside className="app-sidebar hidden h-screen w-64 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] p-6 md:sticky md:top-0 md:flex">
-      <button type="button" onClick={() => onChange('today')} className="sidebar-brand mb-8 flex items-center gap-3">
-        <img src="/icons/icon-512.png" alt="" width="42" height="42" className="h-[42px] w-[42px] rounded-xl" />
-        <span className="font-display text-[25px] leading-none text-[var(--text)]">ToDoom</span>
-      </button>
-
-      <div className="sidebar-day mb-8">
-        <time dateTime={todayKey()} className="block font-mono text-[11px] tracking-[0.02em] text-[var(--text-muted)]">
-          {formatDisplayDate(todayKey())}
-        </time>
-        <span className="mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-elev)] px-3 py-1.5 text-[11px] text-[var(--text-muted)]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-          {phaseLabel}
-        </span>
+    <aside className="app-sidebar hidden h-screen w-52 shrink-0 flex-col overflow-y-auto border-r border-[var(--border)] bg-[var(--surface)] p-4 md:sticky md:top-0 md:flex lg:w-64 lg:p-5">
+      <div className="sidebar-head">
+        <button type="button" onClick={() => onChange('today')} className="sidebar-brand">
+          <img src="/icons/icon-512.png" alt="" width={36} height={36} className="h-9 w-9 rounded-[11px]" />
+          <span className="font-display text-[22px] leading-none text-[var(--text)] lg:text-[24px]">ToDoom</span>
+        </button>
+        <div className="sidebar-day">
+          <time dateTime={today} className="sidebar-date">
+            {formatDisplayDate(today)}
+          </time>
+          <span className="sidebar-phase">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+            {phaseLabel}
+          </span>
+        </div>
       </div>
 
-      <p className="mb-3 pl-3 font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--text-soft)]">Workspace</p>
-      <nav className="flex flex-col gap-1" aria-label="Main navigation">
+      <p className="sidebar-section-label">Workspace</p>
+      <nav className="sidebar-nav flex w-full flex-col gap-0.5" aria-label="Main navigation">
         <NavigationItems active={active} onChange={onChange} />
       </nav>
 
-      <div className="mt-auto border-t border-[var(--border-subtle)] pt-5">
-        <button type="button" onClick={onQuickAdd} className="sidebar-quick-add mb-5 w-full">
-          <Plus size={16} /> Quick add habit
-        </button>
-        <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] font-mono text-[12px] text-[var(--accent)]">
-            {initial}
+      <section className="sidebar-momentum" aria-label="Today's progress">
+        <div className="sidebar-momentum-head">
+          <span>Today</span>
+          <span>{progress.done}/{progress.total}</span>
+        </div>
+        <div
+          className="sidebar-progress"
+          role="progressbar"
+          aria-label="Today's habit progress"
+          aria-valuemin={0}
+          aria-valuemax={progressMax}
+          aria-valuenow={progress.done}
+        >
+          <span style={{ width: `${progress.percent}%` }} />
+        </div>
+        <div className="sidebar-quick-stats">
+          <span>
+            <Flame size={11} />
+            {topStreak > 0 ? `${topStreak}d streak` : 'Start a streak'}
           </span>
-          <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--text)]">{displayName}</span>
-          <button
-            type="button"
-            onClick={() => onChange('settings')}
-            aria-label="Open settings"
-            className="sidebar-profile-settings"
-          >
-            <SettingsIcon size={15} />
-          </button>
+          <span>{progress.percent}%</span>
+        </div>
+      </section>
+
+      <div className="sidebar-footer">
+        <button
+          type="button"
+          onClick={onQuickAdd}
+          className="sidebar-quick-add flex w-full items-center justify-start gap-2 text-left"
+        >
+          <Plus size={15} /> Quick add habit
+        </button>
+        <div className="sidebar-profile">
+          <span className="sidebar-avatar">{initial}</span>
+          <span className="sidebar-profile-name">
+            <span className="truncate text-[12px] font-medium text-[var(--text)]">{displayName}</span>
+            <span className="sidebar-profile-sub">Personal space</span>
+          </span>
         </div>
       </div>
     </aside>
@@ -171,7 +206,7 @@ export function AppShell({
             </button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl px-5 pb-32 pt-5 sm:px-6 md:px-8 md:py-8 lg:px-12">
+        <main className="mx-auto w-full max-w-7xl px-5 pb-32 pt-5 sm:px-6 md:px-7 md:py-7 lg:px-10 lg:py-8 xl:px-12">
           {children}
         </main>
       </div>

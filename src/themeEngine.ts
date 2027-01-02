@@ -103,9 +103,13 @@ function setCircadianVariables(
   accentColor = DEFAULT_ACCENT,
 ): void {
   const root = document.documentElement
-  const palette = root.classList.contains('light') ? ACCENTS.light : ACCENTS.dark
+  const isLight = root.classList.contains('light')
+  const palette = isLight ? ACCENTS.light : ACCENTS.dark
   const phaseTint = mixColor(palette[phase], palette[next], ratio)
-  const accent = mixColor(phaseTint, safeHex(accentColor), 0.45)
+  const base = safeHex(accentColor)
+  // Keep the chosen accent recognisable: in dark mode it is gently warmed by
+  // the circadian phase tint; in light mode it is deepened for readable contrast.
+  const accent = isLight ? mixColor(base, '#1c1b16', 0.3) : mixColor(phaseTint, base, 0.75)
   const [red, green, blue] = hexToRgb(accent)
   const [washRed, washGreen, washBlue] = hexToRgb(phaseTint)
   root.dataset.phase = phase

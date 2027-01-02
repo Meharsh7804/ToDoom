@@ -95,7 +95,7 @@ interface AppContextValue {
   importBackup: (file: File) => Promise<{ ok: boolean; error?: string }>
   resetDemoData: () => Promise<void>
   resetAllData: () => Promise<void>
-  seedIfEmpty: () => Promise<void>
+  seedIfEmpty: (settingsPatch?: Partial<UserSettings>) => Promise<void>
   linkGoogle: (allowSwitch?: boolean) => Promise<{ ok: boolean; error?: string }>
   signOutGoogle: () => Promise<void>
   // ui
@@ -258,8 +258,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const root = document.documentElement
     root.classList.toggle('reduce-motion', settings.reduceMotion)
-    root.dataset.compactHabitRows = String(settings.compactHabitRows)
-  }, [settings.compactHabitRows, settings.reduceMotion])
+    const compactCards = settings.cardDensity === 'compact' || settings.compactHabitRows
+    root.dataset.compactHabitRows = String(compactCards)
+    root.dataset.cardDensity = settings.cardDensity === 'compact' ? 'compact' : 'comfortable'
+    root.dataset.themeContrast = settings.themeContrast === 'charcoal' ? 'charcoal' : 'deep'
+  }, [settings.cardDensity, settings.compactHabitRows, settings.reduceMotion, settings.themeContrast])
 
   useEffect(() => {
     if (!ready || !settings.notificationsEnabled) return
@@ -286,12 +289,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Apply theme
   useEffect(() => {
     const root = document.documentElement
+    const darkChrome = settings.themeContrast === 'charcoal' ? '#1a1a1d' : '#0f1412'
     const apply = (mode: 'dark' | 'light') => {
       root.classList.toggle('dark', mode === 'dark')
       root.classList.toggle('light', mode === 'light')
       root.style.colorScheme = mode
       const meta = document.querySelector('meta[name="theme-color"]')
-      if (meta) meta.setAttribute('content', mode === 'dark' ? '#0f1412' : '#f7f8f6')
+      if (meta) meta.setAttribute('content', mode === 'dark' ? darkChrome : '#f7f8f6')
     }
     if (settings.theme === 'system') {
       const mq = window.matchMedia('(prefers-color-scheme: dark)')
@@ -301,7 +305,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return () => mq.removeEventListener('change', handler)
     }
     apply(settings.theme)
-  }, [settings.theme])
+  }, [settings.theme, settings.themeContrast])
 
   // Keep a device cache per account and a shared copy for local/anonymous sessions.
   useEffect(() => {
@@ -545,7 +549,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [persist])
 
-  const resetDemoData = useCallback(async () => {
+  const resetDemoData = useCallback(async (settingsPatch: Partial<UserSettings> = {}) => {
     const snapshot: AppDataSnapshot = {
       version: 1,
       exportedAt: new Date().toISOString(),
@@ -554,7 +558,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       tasks: [],
       focusSessions: [],
       journal: [],
-      settings: { ...DEFAULT_SETTINGS, ...settings, onboardingComplete: true },
+      settings: { ...DEFAULT_SETTINGS, ...settings, ...settingsPatch, onboardingComplete: true },
     }
     await persist((api) => api.replaceAll(snapshot))
     setHabits(snapshot.habits)
@@ -565,12 +569,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSettings(snapshot.settings)
   }, [persist, settings])
 
-  const seedIfEmpty = useCallback(async () => {
+  const seedIfEmpty = useCallback(async (settingsPatch: Partial<UserSettings> = {}) => {
     if (habits.length > 0) {
-      await updateSettings({ onboardingComplete: true })
+      await updateSettings({ ...settingsPatch, onboardingComplete: true })
       return
     }
-    await resetDemoData()
+    await resetDemoData(settingsPatch)
   }, [habits.length, resetDemoData, updateSettings])
 
   const linkGoogle = useCallback(async (allowSwitch = false) => {
